@@ -1,91 +1,198 @@
 <template>
-  <el-container class="layout">
-    <el-aside width="220px" class="aside">
-      <div class="brand">
-        <span class="brand-name">晨溪 ERP</span>
-        <span class="brand-sub">管理控制台</span>
-      </div>
-      <el-menu
-        :default-active="route.path"
-        router
-        background-color="#1d2939"
-        text-color="#d0d5dd"
-        active-text-color="#ffffff"
-      >
-        <div class="menu-group">身份与权限 · 已落地</div>
-        <el-menu-item index="/identities">
-          <el-icon><User /></el-icon><span>身份管理</span>
-        </el-menu-item>
-        <el-menu-item index="/events">
-          <el-icon><Bell /></el-icon><span>领域事件</span>
-        </el-menu-item>
-        <el-menu-item index="/partners">
-          <el-icon><OfficeBuilding /></el-icon><span>供应商准入</span>
-        </el-menu-item>
+  <a-layout class="main-layout">
+    <!-- 左侧一级图标栏 60px -->
+    <div class="side-rail">
+      <SideMenuBar />
+    </div>
 
-        <div class="menu-group">业务域 · 规划中</div>
-        <el-menu-item v-for="item in plannedMenus" :key="item.name" disabled>
-          <el-icon><component :is="item.icon" /></el-icon>
-          <span>{{ item.name }}</span>
-          <span class="soon">规划中</span>
-        </el-menu-item>
-
-        <div class="menu-group">系统</div>
-        <el-menu-item index="/about">
-          <el-icon><InfoFilled /></el-icon><span>关于</span>
-        </el-menu-item>
-      </el-menu>
-    </el-aside>
-
-    <el-container>
-      <el-header class="header">
-        <span class="page-title">{{ route.meta.title || '晨溪 ERP' }}</span>
+    <!-- 右侧区域 -->
+    <a-layout class="right-layout">
+      <!-- 顶部导航：页签 + 用户 -->
+      <a-layout-header class="header">
+        <TabsBar />
         <div class="header-right">
-          <span class="identity-tag">{{ authStore.identityId || '未登录' }}</span>
-          <el-button size="small" @click="handleLogout">退出</el-button>
+          <span class="tenant-tag">{{ authStore.identityId || '未登录' }}</span>
+          <a-dropdown>
+            <span class="user-trigger">
+              <UserOutlined />
+              <span>{{ authStore.displayName }}</span>
+            </span>
+            <template #overlay>
+              <a-menu @click="handleUserMenu">
+                <a-menu-item key="about">
+                  <InfoCircleOutlined /> 关于晨溪 ERP
+                </a-menu-item>
+                <a-menu-divider />
+                <a-menu-item key="logout">
+                  <LogoutOutlined /> 退出登录
+                </a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
         </div>
-      </el-header>
-      <el-main class="main">
-        <router-view />
-      </el-main>
-    </el-container>
-  </el-container>
+      </a-layout-header>
+
+      <!-- 主内容区（含水印：晨溪科技 + 登录名） -->
+      <a-layout-content class="content">
+        <!-- 抽屉二级菜单 -->
+        <SubMenuPanel />
+
+        <a-watermark
+          :key="authStore.displayName"
+          class="watermark-wrap"
+          :style="{ position: 'absolute', inset: 0 }"
+          :content="watermarkContent"
+          :gap="[160, 120]"
+          :font="{ fontSize: 14, color: 'rgba(100, 116, 139, 0.14)' }"
+        >
+          <div class="page-container">
+            <router-view v-slot="{ Component, route: current }">
+              <keep-alive :max="15">
+                <component :is="Component" :key="current.path" />
+              </keep-alive>
+            </router-view>
+          </div>
+        </a-watermark>
+      </a-layout-content>
+    </a-layout>
+  </a-layout>
 </template>
 
 <script setup lang="ts">
+import { computed, watch, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { User, Bell, OfficeBuilding, InfoFilled, ShoppingCart, Box, Van, Money } from '@element-plus/icons-vue'
+import { UserOutlined, LogoutOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
+import { message } from 'ant-design-vue'
+import SideMenuBar from '@/components/SideMenuBar.vue'
+import SubMenuPanel from '@/components/SubMenuPanel.vue'
+import TabsBar from '@/components/TabsBar.vue'
 import { useAuthStore } from '@/stores/auth'
+import { useTabsStore } from '@/stores/tabs'
+import { useMenuStore } from '@/stores/menu'
+import { findMenuByPath } from '@/config/menu'
 
 const route = useRoute()
 const router = useRouter()
 const authStore = useAuthStore()
+const tabsStore = useTabsStore()
+const menuStore = useMenuStore()
 
-const plannedMenus = [
-  { name: '商品', icon: Box },
-  { name: '交易', icon: ShoppingCart },
-  { name: '履约', icon: Van },
-  { name: '财务', icon: Money }
-]
+/** 水印两行：品牌 + 登录名，兼容旧登录态回退 identityId */
+const watermarkContent = computed(() => ['晨溪科技', authStore.displayName])
 
-function handleLogout() {
-  authStore.logout()
-  router.push({ name: 'Login' })
+/** 路由变化 → 同步页签 + 一级菜单高亮 */
+watch(
+  () => route.path,
+  (path) => {
+    const { top, item } = findMenuByPath(path)
+    if (item) {
+      tabsStore.openTab(path, item.label, top?.key)
+    }
+    if (top) menuStore.setActiveFirstLevelMenu(top.key)
+  },
+  { immediate: true }
+)
+
+/** 页签切换 → 导航到对应路由 */
+watch(
+  () => tabsStore.activeTabKey,
+  (key) => {
+    if (key && key !== route.path) {
+      router.push(key)
+    }
+  }
+)
+
+/** 登录态失效兜底 */
+onMounted(() => {
+  if (!authStore.isLoggedIn) router.replace({ name: 'Login' })
+})
+
+function handleUserMenu({ key }: { key: string }) {
+  if (key === 'logout') {
+    authStore.logout()
+    message.success('已退出登录')
+    router.replace({ name: 'Login' })
+  } else if (key === 'about') {
+    menuStore.closeDrawer()
+    tabsStore.openTab('/about', '关于晨溪 ERP', 'system')
+    router.push('/about')
+  }
 }
 </script>
 
 <style scoped>
-.layout { height: 100vh; }
-.aside { background: #1d2939; overflow-y: auto; }
-.brand { padding: 20px 16px; color: #fff; border-bottom: 1px solid #2d3748; }
-.brand-name { display: block; font-size: 18px; font-weight: 600; }
-.brand-sub { display: block; font-size: 12px; color: #98a2b3; margin-top: 4px; }
-.menu-group { padding: 18px 16px 6px; font-size: 11px; color: #667085; letter-spacing: .5px; }
-.header { display: flex; align-items: center; justify-content: space-between; background: #fff; border-bottom: 1px solid #e4e7ec; }
-.page-title { font-size: 16px; font-weight: 600; color: #101828; }
-.header-right { display: flex; align-items: center; gap: 12px; }
-.identity-tag { font-size: 12px; color: #667085; }
-.main { background: #f7f8fa; padding: 20px; }
-.soon { margin-left: auto; font-size: 11px; color: #667085; }
-:deep(.el-menu-item.is-disabled) { opacity: .5; }
+.main-layout {
+  height: 100vh;
+  width: 100vw;
+  display: flex;
+  flex-direction: row;
+}
+
+.side-rail {
+  flex-shrink: 0;
+  width: 60px;
+  z-index: 50;
+}
+
+.right-layout {
+  min-width: 0;
+  background: #f5f5f5;
+}
+
+.header {
+  height: 42px;
+  line-height: 42px;
+  padding: 0 16px 0 0;
+  background: #252c38;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.header-right {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  flex-shrink: 0;
+}
+.tenant-tag {
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+  max-width: 200px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.user-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 0 8px;
+  color: rgba(255, 255, 255, 0.85);
+  font-size: 13px;
+  cursor: pointer;
+  height: 30px;
+}
+.user-trigger:hover {
+  color: #fff;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.content {
+  position: relative;
+  padding: 0;
+  overflow: hidden;
+  background: #f5f5f5;
+}
+
+/* 水印容器定位由 :style 传入（组件内部 inline position:relative 会覆盖类样式） */
+.watermark-wrap {
+  width: 100%;
+}
+.page-container {
+  height: 100%;
+  padding: 16px 20px;
+  overflow: auto;
+}
 </style>

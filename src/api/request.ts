@@ -1,5 +1,5 @@
 import axios, { type AxiosInstance } from 'axios'
-import { ElMessage } from 'element-plus'
+import { message } from 'ant-design-vue'
 
 const request: AxiosInstance = axios.create({
   baseURL: '/api',
@@ -19,7 +19,7 @@ request.interceptors.response.use(
     const body = response.data
     if (body && typeof body === 'object' && 'code' in body) {
       if (body.code !== 0) {
-        ElMessage.error(body.message || '请求失败')
+        message.error(body.message || '请求失败')
         return Promise.reject(new Error(body.message || '请求失败'))
       }
       return body.data
@@ -30,10 +30,10 @@ request.interceptors.response.use(
     const status = error.response?.status
     if (status === 401) {
       localStorage.removeItem('cx_token')
-      ElMessage.error('登录已过期，请重新登录')
+      message.error('登录已过期，请重新登录')
       window.location.href = '/login'
     } else {
-      ElMessage.error(error.response?.data?.message || error.message || '网络错误')
+      message.error(error.response?.data?.message || error.message || '网络错误')
     }
     return Promise.reject(error)
   }

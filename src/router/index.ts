@@ -1,5 +1,14 @@
 import { createRouter, createWebHistory } from 'vue-router'
 import type { RouteRecordRaw } from 'vue-router'
+import { plannedMenus } from '@/config/menu'
+
+/** 规划中业务域 → 占位页 */
+const plannedRoutes: RouteRecordRaw[] = plannedMenus.map(({ item }) => ({
+  path: item.path!,
+  name: `Planned-${item.key}`,
+  component: () => import('@/views/PlaceholderView.vue'),
+  meta: { title: item.label }
+}))
 
 const routes: RouteRecordRaw[] = [
   {
@@ -12,8 +21,14 @@ const routes: RouteRecordRaw[] = [
     path: '/',
     name: 'Layout',
     component: () => import('@/layout/MainLayout.vue'),
-    redirect: '/identities',
+    redirect: '/home',
     children: [
+      {
+        path: 'home',
+        name: 'Home',
+        component: () => import('@/views/HomeView.vue'),
+        meta: { title: '工作台' }
+      },
       {
         path: 'identities',
         name: 'Identities',
@@ -36,8 +51,9 @@ const routes: RouteRecordRaw[] = [
         path: 'about',
         name: 'About',
         component: () => import('@/views/AboutView.vue'),
-        meta: { title: '关于' }
-      }
+        meta: { title: '关于晨溪 ERP' }
+      },
+      ...plannedRoutes
     ]
   }
 ]
@@ -53,7 +69,7 @@ router.beforeEach((to) => {
     return { name: 'Login' }
   }
   if (to.name === 'Login' && token) {
-    return { name: 'Identities' }
+    return { name: 'Home' }
   }
   return true
 })

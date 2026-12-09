@@ -1,0 +1,143 @@
+import type { Component } from 'vue'
+import {
+  HomeOutlined,
+  SafetyCertificateOutlined,
+  AppstoreOutlined,
+  ShoppingCartOutlined,
+  CarOutlined,
+  ShoppingOutlined,
+  DatabaseOutlined,
+  WalletOutlined,
+  BarChartOutlined,
+  SettingOutlined
+} from '@ant-design/icons-vue'
+
+/** 菜单项：一级带图标，二级带路由；planned 表示业务域尚未落地 */
+export interface MenuItem {
+  key: string
+  label: string
+  icon?: Component
+  path?: string
+  planned?: boolean
+  desc?: string
+  children?: MenuItem[]
+}
+
+/**
+ * 晨溪 ERP 菜单树
+ * - 结构对齐参考工作台：一级领域图标 + 抽屉二级菜单
+ * - 身份主数据域已落地，其余按限界上下文规划
+ */
+export const menuConfig: MenuItem[] = [
+  {
+    key: 'home',
+    label: '工作台',
+    icon: HomeOutlined,
+    path: '/home'
+  },
+  {
+    key: 'iam',
+    label: '身份权限',
+    icon: SafetyCertificateOutlined,
+    children: [
+      { key: 'identities', label: '身份管理', path: '/identities', desc: '统一身份与授权' },
+      { key: 'events', label: '领域事件', path: '/events', desc: 'Outbox 事件留痕' },
+      { key: 'partners', label: '供应商准入', path: '/partners', desc: '审批联动授权' }
+    ]
+  },
+  {
+    key: 'product',
+    label: '商品',
+    icon: AppstoreOutlined,
+    children: [
+      { key: 'spu', label: 'SPU 管理', path: '/product/spu', planned: true },
+      { key: 'sku', label: 'SKU 管理', path: '/product/sku', planned: true },
+      { key: 'category', label: '类目管理', path: '/product/category', planned: true },
+      { key: 'attribute', label: '属性管理', path: '/product/attribute', planned: true }
+    ]
+  },
+  {
+    key: 'trade',
+    label: '交易',
+    icon: ShoppingCartOutlined,
+    children: [
+      { key: 'order', label: '订单管理', path: '/trade/order', planned: true },
+      { key: 'listing', label: '刊登管理', path: '/trade/listing', planned: true },
+      { key: 'aftersale', label: '售后管理', path: '/trade/aftersale', planned: true }
+    ]
+  },
+  {
+    key: 'fulfillment',
+    label: '履约',
+    icon: CarOutlined,
+    children: [
+      { key: 'shipment', label: '发货管理', path: '/fulfillment/shipment', planned: true },
+      { key: 'tracking', label: '物流跟踪', path: '/fulfillment/tracking', planned: true },
+      { key: 'warehouse', label: '海外仓', path: '/fulfillment/warehouse', planned: true }
+    ]
+  },
+  {
+    key: 'procurement',
+    label: '采购',
+    icon: ShoppingOutlined,
+    children: [
+      { key: 'purchase-order', label: '采购单', path: '/procurement/order', planned: true },
+      { key: 'supplier', label: '供应商管理', path: '/procurement/supplier', planned: true },
+      { key: 'inquiry', label: '询价报价', path: '/procurement/inquiry', planned: true }
+    ]
+  },
+  {
+    key: 'inventory',
+    label: '库存',
+    icon: DatabaseOutlined,
+    children: [
+      { key: 'ledger', label: '库存台账', path: '/inventory/ledger', planned: true },
+      { key: 'movement', label: '出入库', path: '/inventory/movement', planned: true },
+      { key: 'stocktake', label: '盘点', path: '/inventory/stocktake', planned: true }
+    ]
+  },
+  {
+    key: 'finance',
+    label: '财务',
+    icon: WalletOutlined,
+    children: [
+      { key: 'cost', label: '成本计量', path: '/finance/cost', planned: true },
+      { key: 'settlement', label: '结算管理', path: '/finance/settlement', planned: true },
+      { key: 'reconciliation', label: '对账', path: '/finance/reconciliation', planned: true }
+    ]
+  },
+  {
+    key: 'analytics',
+    label: '数据',
+    icon: BarChartOutlined,
+    children: [
+      { key: 'dashboard', label: '经营看板', path: '/analytics/dashboard', planned: true },
+      { key: 'sales', label: '销售分析', path: '/analytics/sales', planned: true }
+    ]
+  },
+  {
+    key: 'system',
+    label: '系统',
+    icon: SettingOutlined,
+    children: [
+      { key: 'about', label: '关于晨溪 ERP', path: '/about' }
+    ]
+  }
+]
+
+/** 通过路由路径反查一级 / 二级菜单 */
+export function findMenuByPath(path: string): { top: MenuItem | null; item: MenuItem | null } {
+  for (const top of menuConfig) {
+    if (top.path === path) return { top, item: top }
+    const hit = top.children?.find((child) => child.path === path)
+    if (hit) return { top, item: hit }
+  }
+  return { top: null, item: null }
+}
+
+/** 所有规划中的二级菜单，用于批量生成占位路由 */
+export const plannedMenus: Array<{ top: MenuItem; item: MenuItem }> = menuConfig.flatMap((top) =>
+  (top.children || [])
+    .filter((child) => child.planned && child.path)
+    .map((item) => ({ top, item }))
+)

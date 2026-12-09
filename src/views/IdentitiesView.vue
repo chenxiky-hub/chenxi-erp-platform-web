@@ -1,96 +1,86 @@
 <template>
   <div>
-    <el-card shadow="never">
-      <template #header>
-        <div class="card-header">
-          <span>身份列表</span>
-          <el-button size="small" @click="loadData" :loading="loading">刷新</el-button>
-        </div>
-      </template>
+    <div class="cx-card">
+      <div class="card-header">
+        <span>身份列表</span>
+        <a-button size="small" :loading="loading" @click="loadData">刷新</a-button>
+      </div>
 
-      <el-table :data="identities" v-loading="loading" border stripe>
-        <el-table-column prop="name" label="姓名" width="120" />
-        <el-table-column prop="identityId" label="Identity ID" width="180" />
-        <el-table-column prop="idType" label="类型" width="120">
-          <template #default="{ row }">
-            <el-tag :type="row.idType === 'EMPLOYEE' ? 'primary' : 'warning'" size="small">
-              {{ row.idType }}
-            </el-tag>
+      <a-table :data-source="identities" :loading="loading" :columns="columns" row-key="identityId" bordered size="middle" pagination={false} scroll={{ x: 1100 }}>
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'idType'">
+            <a-tag :color="record.idType === 'EMPLOYEE' ? 'blue' : 'orange'">{{ record.idType }}</a-tag>
           </template>
-        </el-table-column>
-        <el-table-column prop="mobile" label="手机号" width="140" />
-        <el-table-column label="登录绑定" min-width="180">
-          <template #default="{ row }">
-            <el-tag v-for="b in row.bindings" :key="b.idpType" size="small" class="binding-tag">
+          <template v-else-if="column.key === 'bindings'">
+            <a-tag v-for="b in record.bindings" :key="b.idpType" color="cyan" class="cell-tag">
               {{ b.idpType }}: {{ b.externalId }}
-            </el-tag>
-            <span v-if="!row.bindings.length" class="muted">—</span>
+            </a-tag>
+            <span v-if="!record.bindings.length" class="muted">—</span>
           </template>
-        </el-table-column>
-        <el-table-column label="授权" min-width="200">
-          <template #default="{ row }">
-            <el-tag v-for="g in row.grants" :key="g.grantId" size="small" type="success" class="binding-tag">
+          <template v-else-if="column.key === 'grants'">
+            <a-tag v-for="g in record.grants" :key="g.grantId" color="green" class="cell-tag">
               {{ g.dataScope }} / {{ g.operations }}
-            </el-tag>
-            <span v-if="!row.grants.length" class="muted">无授权</span>
+            </a-tag>
+            <span v-if="!record.grants.length" class="muted">无授权</span>
           </template>
-        </el-table-column>
-        <el-table-column prop="status" label="状态" width="110">
-          <template #default="{ row }">
-            <el-tag :type="row.status === 'ACTIVE' ? 'success' : 'danger'" size="small">
-              {{ row.status }}
-            </el-tag>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="record.status === 'ACTIVE' ? 'green' : 'red'">{{ record.status }}</a-tag>
           </template>
-        </el-table-column>
-        <el-table-column label="操作" width="200" fixed="right">
-          <template #default="{ row }">
-            <el-button link type="primary" size="small" @click="openGrant(row)">授权</el-button>
-            <el-button
-              link
-              type="danger"
+          <template v-else-if="column.key === 'action'">
+            <a-button type="link" size="small" @click="openGrant(record)">授权</a-button>
+            <a-button
+              type="link"
+              danger
               size="small"
-              :disabled="row.status === 'DISABLED'"
-              @click="handleDisable(row)"
-            >离职禁用</el-button>
+              :disabled="record.status === 'DISABLED'"
+              @click="handleDisable(record)"
+            >离职禁用</a-button>
           </template>
-        </el-table-column>
-      </el-table>
-    </el-card>
+        </template>
+      </a-table>
+    </div>
 
-    <el-dialog v-model="grantVisible" title="审批联动授权" width="440px">
+    <a-modal v-model:open="grantVisible" title="审批联动授权" :width="460" @ok="submitGrant" :confirm-loading="grantLoading" ok-text="确认授权" cancel-text="取消">
       <div class="dialog-info">为 <b>{{ grantTarget?.name }}</b> 授予权限，审批单号将写入授权来源可回溯。</div>
-      <el-form label-width="100px">
-        <el-form-item label="数据范围">
-          <el-select v-model="grantForm.scope" size="small">
-            <el-option label="本部门 (DEPT)" value="DEPT" />
-            <el-option label="指定租户 (TENANT)" value="TENANT" />
-            <el-option label="全局只读 (GLOBAL_READ)" value="GLOBAL_READ" />
-            <el-option label="全局 (GLOBAL)" value="GLOBAL" />
-          </el-select>
-        </el-form-item>
-        <el-form-item label="操作权限">
-          <el-input v-model="grantForm.operations" size="small" placeholder="read,write,approve" />
-        </el-form-item>
-        <el-form-item label="审批单号">
-          <el-input v-model="grantForm.approvalId" size="small" placeholder="APPR-001" />
-        </el-form-item>
-      </el-form>
-      <template #footer>
-        <el-button size="small" @click="grantVisible = false">取消</el-button>
-        <el-button type="primary" size="small" :loading="grantLoading" @click="submitGrant">确认授权</el-button>
-      </template>
-    </el-dialog>
+      <a-form layout="vertical">
+        <a-form-item label="数据范围">
+          <a-select v-model:value="grantForm.scope" size="small">
+            <a-select-option value="DEPT">本部门 (DEPT)</a-select-option>
+            <a-select-option value="TENANT">指定租户 (TENANT)</a-select-option>
+            <a-select-option value="GLOBAL_READ">全局只读 (GLOBAL_READ)</a-select-option>
+            <a-select-option value="GLOBAL">全局 (GLOBAL)</a-select-option>
+          </a-select>
+        </a-form-item>
+        <a-form-item label="操作权限">
+          <a-input v-model:value="grantForm.operations" size="small" placeholder="read,write,approve" />
+        </a-form-item>
+        <a-form-item label="审批单号">
+          <a-input v-model:value="grantForm.approvalId" size="small" placeholder="APPR-001" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onMounted } from 'vue'
-import { ElMessage, ElMessageBox } from 'element-plus'
+import { ref, reactive, onMounted, h } from 'vue'
+import { Modal, message } from 'ant-design-vue'
 import { listIdentities, grantByApproval, disableIdentity } from '@/api/iam'
 import type { Identity } from '@/types/api'
 
 const identities = ref<Identity[]>([])
 const loading = ref(false)
+
+const columns = [
+  { title: '姓名', dataIndex: 'name', key: 'name', width: 120 },
+  { title: 'Identity ID', dataIndex: 'identityId', key: 'identityId', width: 170 },
+  { title: '类型', dataIndex: 'idType', key: 'idType', width: 110 },
+  { title: '手机号', dataIndex: 'mobile', key: 'mobile', width: 140 },
+  { title: '登录绑定', key: 'bindings', width: 200 },
+  { title: '授权', key: 'grants', width: 200 },
+  { title: '状态', dataIndex: 'status', key: 'status', width: 100 },
+  { title: '操作', key: 'action', width: 180, fixed: 'right' }
+]
 
 const grantVisible = ref(false)
 const grantLoading = ref(false)
@@ -119,7 +109,7 @@ async function submitGrant() {
   grantLoading.value = true
   try {
     await grantByApproval(grantTarget.value.identityId, { ...grantForm })
-    ElMessage.success('授权成功')
+    message.success('授权成功')
     grantVisible.value = false
     await loadData()
   } finally {
@@ -127,27 +117,49 @@ async function submitGrant() {
   }
 }
 
-async function handleDisable(row: Identity) {
-  try {
-    await ElMessageBox.confirm(
-      `确认禁用 ${row.name}？将撤销全部授权并写入事件留痕，此操作不可撤销。`,
-      '离职禁用',
-      { type: 'warning' }
-    )
-    await disableIdentity(row.identityId)
-    ElMessage.success('已禁用')
-    await loadData()
-  } catch (e) {
-    // 用户取消不处理
-  }
+function handleDisable(row: Identity) {
+  Modal.confirm({
+    title: '离职禁用',
+    content: h('div', {}, [
+      `确认禁用 ${row.name}？将撤销全部授权并写入事件留痕，此操作不可撤销。`
+    ]),
+    okText: '确认',
+    cancelText: '取消',
+    okButtonProps: { danger: true },
+    onOk: async () => {
+      await disableIdentity(row.identityId)
+      message.success('已禁用')
+      await loadData()
+    }
+  })
 }
 
 onMounted(loadData)
 </script>
 
 <style scoped>
-.card-header { display: flex; justify-content: space-between; align-items: center; }
-.binding-tag { margin: 2px 4px 2px 0; }
-.muted { color: #98a2b3; font-size: 12px; }
-.dialog-info { margin-bottom: 16px; font-size: 13px; color: #475467; }
+.card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 14px 16px;
+  font-weight: 600;
+  color: #101828;
+  border-bottom: 1px solid #f0f2f5;
+}
+.card-header + :deep(.ant-table-wrapper) {
+  padding: 8px 12px 16px;
+}
+.cell-tag {
+  margin: 2px 4px 2px 0;
+}
+.muted {
+  color: #98a2b3;
+  font-size: 12px;
+}
+.dialog-info {
+  margin-bottom: 16px;
+  font-size: 13px;
+  color: #475467;
+}
 </style>
