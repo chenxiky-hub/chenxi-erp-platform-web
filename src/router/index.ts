@@ -1,0 +1,61 @@
+import { createRouter, createWebHistory } from 'vue-router'
+import type { RouteRecordRaw } from 'vue-router'
+
+const routes: RouteRecordRaw[] = [
+  {
+    path: '/login',
+    name: 'Login',
+    component: () => import('@/views/LoginView.vue'),
+    meta: { public: true }
+  },
+  {
+    path: '/',
+    name: 'Layout',
+    component: () => import('@/layout/MainLayout.vue'),
+    redirect: '/identities',
+    children: [
+      {
+        path: 'identities',
+        name: 'Identities',
+        component: () => import('@/views/IdentitiesView.vue'),
+        meta: { title: '身份管理' }
+      },
+      {
+        path: 'events',
+        name: 'Events',
+        component: () => import('@/views/EventsView.vue'),
+        meta: { title: '领域事件' }
+      },
+      {
+        path: 'partners',
+        name: 'Partners',
+        component: () => import('@/views/PartnersView.vue'),
+        meta: { title: '供应商准入' }
+      },
+      {
+        path: 'about',
+        name: 'About',
+        component: () => import('@/views/AboutView.vue'),
+        meta: { title: '关于' }
+      }
+    ]
+  }
+]
+
+const router = createRouter({
+  history: createWebHistory(),
+  routes
+})
+
+router.beforeEach((to) => {
+  const token = localStorage.getItem('cx_token')
+  if (!to.meta.public && !token) {
+    return { name: 'Login' }
+  }
+  if (to.name === 'Login' && token) {
+    return { name: 'Identities' }
+  }
+  return true
+})
+
+export default router
