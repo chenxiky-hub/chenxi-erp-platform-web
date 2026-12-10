@@ -30,6 +30,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '工作台' }
       },
       {
+        path: 'users',
+        name: 'Users',
+        component: () => import('@/views/UsersView.vue'),
+        meta: { title: '用户管理' }
+      },
+      {
         path: 'identities',
         name: 'Identities',
         component: () => import('@/views/IdentitiesView.vue'),

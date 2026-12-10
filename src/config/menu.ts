@@ -40,6 +40,7 @@ export const menuConfig: MenuItem[] = [
     label: '身份权限',
     icon: SafetyCertificateOutlined,
     children: [
+      { key: 'users', label: '用户管理', path: '/users', desc: '账号 / 密码 / 登录方式' },
       { key: 'identities', label: '身份管理', path: '/identities', desc: '统一身份与授权' },
       { key: 'events', label: '领域事件', path: '/events', desc: 'Outbox 事件留痕' },
       { key: 'partners', label: '供应商准入', path: '/partners', desc: '审批联动授权' }
