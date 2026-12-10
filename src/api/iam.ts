@@ -1,5 +1,7 @@
 import request from './request'
-import type { LoginResult, SmsSendResult, Identity, DomainEvent, User } from '@/types/api'
+import type {
+  LoginResult, SmsSendResult, Identity, DomainEvent, User, AuthorizeResult, SyncResult
+} from '@/types/api'
 
 /** 历史手机号直登（保留兼容） */
 export function login(mobile: string): Promise<LoginResult> {
@@ -21,14 +23,29 @@ export function loginBySms(mobile: string, code: string): Promise<LoginResult> {
   return request.post('/auth/login/sms', { mobile, code }) as Promise<LoginResult>
 }
 
-/** ③ 飞书授权码登录 */
-export function loginByFeishu(code: string): Promise<LoginResult> {
-  return request.post('/auth/login/feishu', { code }) as Promise<LoginResult>
+/** 探测后端 IdP 模式（不生成 state） */
+export function getIdpMode(): Promise<{ mode: string }> {
+  return request.get('/auth/mode') as Promise<{ mode: string }>
 }
 
-/** ④ 钉钉授权码登录 */
-export function loginByDingtalk(code: string): Promise<LoginResult> {
-  return request.post('/auth/login/dingtalk', { code }) as Promise<LoginResult>
+/** 下发第三方授权页地址（真实模式返回 URL + 一次性 state） */
+export function getAuthorizeUrl(
+  provider: 'feishu' | 'dingtalk',
+  redirectUri?: string
+): Promise<AuthorizeResult> {
+  return request.get(`/auth/authorize-url/${provider}`, {
+    params: { redirectUri }
+  }) as Promise<AuthorizeResult>
+}
+
+/** ③ 飞书授权码登录（真实模式需带 state） */
+export function loginByFeishu(code: string, state?: string): Promise<LoginResult> {
+  return request.post('/auth/login/feishu', { code, state }) as Promise<LoginResult>
+}
+
+/** ④ 钉钉授权码登录（真实模式需带 state） */
+export function loginByDingtalk(code: string, state?: string): Promise<LoginResult> {
+  return request.post('/auth/login/dingtalk', { code, state }) as Promise<LoginResult>
 }
 
 /** 身份列表 */
@@ -98,4 +115,10 @@ export function disableUser(identityId: string): Promise<void> {
 
 export function enableUser(identityId: string): Promise<void> {
   return request.post(`/users/${identityId}/enable`) as Promise<void>
+}
+
+/** ===== 通讯录同步 ===== */
+
+export function syncUsers(provider: 'feishu' | 'dingtalk'): Promise<SyncResult> {
+  return request.post(`/users/sync/${provider}`) as Promise<SyncResult>
 }

@@ -6,11 +6,32 @@
           <h2 class="title">用户管理</h2>
           <p class="subtitle">统一身份主数据 · 账号密码凭证 · 登录方式绑定</p>
         </div>
-        <a-space>
+        <a-space wrap>
+          <a-button @click="handleSync('feishu')" :loading="syncing === 'feishu'">
+            <template #icon><SyncOutlined /></template>同步飞书
+          </a-button>
+          <a-button @click="handleSync('dingtalk')" :loading="syncing === 'dingtalk'">
+            <template #icon><SyncOutlined /></template>同步钉钉
+          </a-button>
           <a-button @click="loadUsers" :loading="loading"><template #icon><ReloadOutlined /></template>刷新</a-button>
           <a-button type="primary" @click="openCreate"><template #icon><PlusOutlined /></template>新建用户</a-button>
         </a-space>
       </div>
+
+      <a-alert
+        v-if="syncResult"
+        class="sync-alert"
+        type="info"
+        show-icon
+        closable
+        @close="syncResult = null"
+        :message="`${syncResult.provider === 'feishu' ? '飞书' : '钉钉'}通讯录同步完成（${syncResult.mode === 'real' ? '真实' : 'mock'} 模式）`"
+      >
+        <template #description>
+          共 {{ syncResult.total }} 人 · 新建 {{ syncResult.created }} · 更新 {{ syncResult.updated }} · 跳过 {{ syncResult.skipped }}
+          <span class="sync-note">按 unionId 幂等对齐，不覆盖已有授权与状态</span>
+        </template>
+      </a-alert>
 
       <a-table
         :columns="columns"
@@ -90,11 +111,11 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { PlusOutlined, ReloadOutlined, SyncOutlined } from '@ant-design/icons-vue'
 import {
-  listUsers, createUser, updateUser, changePassword, disableUser, enableUser
+  listUsers, createUser, updateUser, changePassword, disableUser, enableUser, syncUsers
 } from '@/api/iam'
-import type { User } from '@/types/api'
+import type { User, SyncResult } from '@/types/api'
 
 const columns = [
   { title: '姓名', key: 'name', dataIndex: 'name' },
@@ -113,6 +134,8 @@ const pwdOpen = ref(false)
 const editing = ref<User | null>(null)
 const currentUser = ref<User | null>(null)
 const newPassword = ref('')
+const syncing = ref('')
+const syncResult = ref<SyncResult | null>(null)
 
 const editForm = reactive({
   name: '', username: '', password: '', mobile: '', orgId: '', deptId: '', idType: 'EMPLOYEE'
@@ -124,6 +147,20 @@ async function loadUsers() {
     users.value = await listUsers()
   } finally {
     loading.value = false
+  }
+}
+
+async function handleSync(provider: 'feishu' | 'dingtalk') {
+  syncing.value = provider
+  try {
+    const result = await syncUsers(provider)
+    syncResult.value = result
+    message.success(
+      `同步完成：共 ${result.total} 人，新建 ${result.created}，更新 ${result.updated}，跳过 ${result.skipped}`
+    )
+    await loadUsers()
+  } finally {
+    syncing.value = ''
   }
 }
 
@@ -223,4 +260,6 @@ onMounted(loadUsers)
 .subtitle { font-size: 13px; margin: 0; color: #98a2b3; }
 .name-cell { font-weight: 500; color: #1f2937; }
 .pwd-tip { font-size: 13px; color: #667085; margin: 0 0 12px; }
+.sync-alert { margin-bottom: 16px; }
+.sync-note { margin-left: 12px; color: #98a2b3; }
 </style>

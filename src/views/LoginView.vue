@@ -59,37 +59,54 @@
         <!-- ③ 飞书 -->
         <a-tab-pane key="feishu" tab="飞书">
           <div class="sso-pane">
-            <p class="sso-desc">使用飞书企业身份一键登录，首次登录自动创建账号（最小权限）。</p>
-            <a-button size="large" block @click="handleThirdParty('feishu')" :loading="loading">
+            <p class="sso-desc">{{ ssoDesc('feishu') }}</p>
+            <a-button size="large" block type="primary" :loading="ssoLoading" @click="handleThirdParty('feishu')">
               <template #icon><span class="sso-mark fs">飞</span></template>
-              飞书授权登录
+              {{ ssoMode === 'real' ? '跳转飞书授权' : '飞书演示登录' }}
             </a-button>
-            <a-input class="sso-code" v-model:value="feishuCode" placeholder="演示授权码（dev），如 feishu-u-001" />
+            <a-input
+              v-if="ssoMode === 'mock'"
+              class="sso-code"
+              v-model:value="feishuCode"
+              placeholder="演示授权码（dev），如 feishu-u-001"
+            />
+            <div v-else class="sso-tip">
+              将跳转飞书授权页；回调地址需在开放平台配置为 <code>{{ redirectUri }}</code>
+            </div>
           </div>
         </a-tab-pane>
 
         <!-- ④ 钉钉 -->
         <a-tab-pane key="dingtalk" tab="钉钉">
           <div class="sso-pane">
-            <p class="sso-desc">使用钉钉企业身份一键登录，unionId 归一，跨应用不重复建号。</p>
-            <a-button size="large" block @click="handleThirdParty('dingtalk')" :loading="loading">
+            <p class="sso-desc">{{ ssoDesc('dingtalk') }}</p>
+            <a-button size="large" block type="primary" :loading="ssoLoading" @click="handleThirdParty('dingtalk')">
               <template #icon><span class="sso-mark dt">钉</span></template>
-              钉钉授权登录
+              {{ ssoMode === 'real' ? '跳转钉钉授权' : '钉钉演示登录' }}
             </a-button>
-            <a-input class="sso-code" v-model:value="dingtalkCode" placeholder="演示授权码（dev），如 dingtalk-u-001" />
+            <a-input
+              v-if="ssoMode === 'mock'"
+              class="sso-code"
+              v-model:value="dingtalkCode"
+              placeholder="演示授权码（dev），如 dingtalk-u-001"
+            />
+            <div v-else class="sso-tip">
+              将跳转钉钉授权页；回调域名需在开放平台配置为 <code>{{ redirectUri }}</code>
+            </div>
           </div>
         </a-tab-pane>
       </a-tabs>
 
       <div class="hint">
-        演示账号：<code>13800000000</code> / <code>123456</code>（员工）
+        演示账号：<code>13800000000</code> / <code>123456</code>（员工）<br />
+        第三方登录当前为 <b>{{ ssoMode === 'real' ? '真实 OAuth2' : 'mock 演示' }}</b> 模式
       </div>
     </div>
   </div>
 </template>
 
 <script setup lang="ts">
-import { ref, reactive, onUnmounted } from 'vue'
+import { ref, reactive, onMounted, onUnmounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { message } from 'ant-design-vue'
 import {
@@ -97,7 +114,8 @@ import {
 } from '@ant-design/icons-vue'
 import { useAuthStore } from '@/stores/auth'
 import {
-  loginByPassword, sendSmsCode, loginBySms, loginByFeishu, loginByDingtalk
+  loginByPassword, sendSmsCode, loginBySms, loginByFeishu, loginByDingtalk,
+  getIdpMode, getAuthorizeUrl
 } from '@/api/iam'
 import type { LoginResult } from '@/types/api'
 
@@ -106,21 +124,44 @@ const authStore = useAuthStore()
 
 const activeTab = ref('password')
 const loading = ref(false)
+const ssoLoading = ref(false)
 const sending = ref(false)
 const smsCooldown = ref(0)
 const devCode = ref('')
+const ssoMode = ref<'mock' | 'real'>('mock')
 let cooldownTimer: ReturnType<typeof setInterval> | null = null
+
+/** 真实模式必须把该地址配置到飞书/钉钉开放平台，且需公网可达 */
+const redirectUri =
+  (import.meta.env.VITE_IDP_REDIRECT_URI as string | undefined) ||
+  `${window.location.origin}/auth/callback`
 
 const pwdForm = reactive({ username: '13800000000', password: '123456' })
 const smsForm = reactive({ mobile: '', code: '' })
 const feishuCode = ref('feishu-u-001')
 const dingtalkCode = ref('dingtalk-u-001')
 
+function ssoDesc(provider: 'feishu' | 'dingtalk') {
+  const label = provider === 'feishu' ? '飞书' : '钉钉'
+  return ssoMode.value === 'real'
+    ? `使用${label}企业账号授权登录，unionId 归一，首次登录自动创建账号（最小权限）。`
+    : `mock 演示：授权码即模拟 unionId，无需企业凭证即可跑通${label}登录与 JIT 建账号。`
+}
+
 function finishLogin(result: LoginResult) {
   authStore.setSession(result)
   message.success(`登录成功，欢迎 ${result.loginName}`)
   router.push({ name: 'Home' })
 }
+
+onMounted(async () => {
+  try {
+    const { mode } = await getIdpMode()
+    ssoMode.value = mode === 'real' ? 'real' : 'mock'
+  } catch {
+    ssoMode.value = 'mock'
+  }
+})
 
 async function handlePasswordLogin() {
   if (!pwdForm.username.trim() || !pwdForm.password) {
@@ -176,19 +217,32 @@ async function handleSmsLogin() {
 }
 
 async function handleThirdParty(provider: 'feishu' | 'dingtalk') {
-  const code = provider === 'feishu' ? feishuCode.value.trim() : dingtalkCode.value.trim()
-  if (!code) {
-    message.warning(`请输入${provider === 'feishu' ? '飞书' : '钉钉'}演示授权码`)
-    return
-  }
-  loading.value = true
+  ssoLoading.value = true
   try {
+    if (ssoMode.value === 'real') {
+      // 真实 OAuth2：取授权页 + 一次性 state，前端保存后在回调页带回校验
+      const result = await getAuthorizeUrl(provider, redirectUri)
+      if (!result.authorizeUrl) {
+        message.error('未获取到授权页地址，请检查后端 idp 配置')
+        return
+      }
+      sessionStorage.setItem('cx_idp_provider', provider)
+      sessionStorage.setItem('cx_idp_state', result.state || '')
+      window.location.href = result.authorizeUrl
+      return
+    }
+    // mock 演示：授权码即模拟 unionId
+    const code = provider === 'feishu' ? feishuCode.value.trim() : dingtalkCode.value.trim()
+    if (!code) {
+      message.warning(`请输入${provider === 'feishu' ? '飞书' : '钉钉'}演示授权码`)
+      return
+    }
     const result = provider === 'feishu'
       ? await loginByFeishu(code)
       : await loginByDingtalk(code)
     finishLogin(result)
   } finally {
-    loading.value = false
+    ssoLoading.value = false
   }
 }
 
@@ -279,6 +333,12 @@ onUnmounted(() => {
 .sso-code {
   margin-top: 14px;
 }
+.sso-tip {
+  margin-top: 12px;
+  font-size: 12px;
+  color: #98a2b3;
+  line-height: 1.7;
+}
 .hint {
   margin-top: 20px;
   font-size: 12px;
@@ -291,5 +351,6 @@ code {
   padding: 2px 6px;
   border-radius: 4px;
   color: #475467;
+  word-break: break-all;
 }
 </style>

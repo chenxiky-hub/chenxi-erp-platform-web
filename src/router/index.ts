@@ -18,6 +18,12 @@ const routes: RouteRecordRaw[] = [
     meta: { public: true }
   },
   {
+    path: '/auth/callback',
+    name: 'AuthCallback',
+    component: () => import('@/views/AuthCallbackView.vue'),
+    meta: { public: true }
+  },
+  {
     path: '/',
     name: 'Layout',
     component: () => import('@/layout/MainLayout.vue'),

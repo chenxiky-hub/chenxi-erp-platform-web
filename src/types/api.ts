@@ -57,6 +57,24 @@ export interface User {
   status: string
 }
 
+/** 第三方授权页下发结果：mode=mock 时 authorizeUrl/state 为 null */
+export interface AuthorizeResult {
+  mode: 'mock' | 'real'
+  authorizeUrl: string | null
+  state: string | null
+  expiresIn: number
+}
+
+/** 通讯录同步结果 */
+export interface SyncResult {
+  provider: string
+  mode: string
+  total: number
+  created: number
+  updated: number
+  skipped: number
+}
+
 export interface DomainEvent {
   eventId: string
   aggregateId: string
