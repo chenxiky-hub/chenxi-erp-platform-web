@@ -42,6 +42,30 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '用户管理' }
       },
       {
+        path: 'roles',
+        name: 'Roles',
+        component: () => import('@/views/RolesView.vue'),
+        meta: { title: '角色管理' }
+      },
+      {
+        path: 'menu',
+        name: 'Menus',
+        component: () => import('@/views/MenusView.vue'),
+        meta: { title: '菜单管理' }
+      },
+      {
+        path: 'dict',
+        name: 'Dicts',
+        component: () => import('@/views/DictsView.vue'),
+        meta: { title: '字典管理' }
+      },
+      {
+        path: 'config',
+        name: 'Configs',
+        component: () => import('@/views/ConfigsView.vue'),
+        meta: { title: '参数设置' }
+      },
+      {
         path: 'identities',
         name: 'Identities',
         component: () => import('@/views/IdentitiesView.vue'),

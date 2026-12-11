@@ -5,7 +5,7 @@ export interface ApiResult<T> {
   data: T
 }
 
-/** 登录结果：四种登录方式统一结构 */
+/** 登录结果：四种登录方式统一结构（RBAC 扩展 roles/permissions） */
 export interface LoginResult {
   token: string
   identityId: string
@@ -13,6 +13,8 @@ export interface LoginResult {
   idType: string
   status: string
   expiresIn: number
+  roles: string[]
+  permissions: string[]
 }
 
 /** 验证码下发结果：dev 透出 devCode，prod 为 null */
@@ -80,4 +82,70 @@ export interface DomainEvent {
   aggregateId: string
   payload: string
   occurredAt: string
+}
+
+// ===== RBAC 基建类型 =====
+
+/** 角色 */
+export interface Role {
+  roleId: string
+  roleCode: string
+  roleName: string
+  roleSort: number
+  status: 'ACTIVE' | 'DISABLED'
+  remark: string
+  builtIn: boolean
+  menuIds: string[]
+}
+
+/** 菜单树节点（管理树与用户路由树共用） */
+export interface MenuNode {
+  menuId: string
+  parentId: string
+  menuName: string
+  menuType: 'M' | 'C' | 'F'
+  orderNum: number
+  path: string | null
+  component: string | null
+  perms: string | null
+  icon: string | null
+  visible: boolean
+  children: MenuNode[]
+}
+
+/** 字典类型 */
+export interface DictType {
+  dictType: string
+  dictName: string
+  status: 'ACTIVE' | 'DISABLED'
+  remark: string
+  itemCount: number
+}
+
+/** 字典数据项 */
+export interface DictData {
+  dictCode: string
+  dictType: string
+  dictLabel: string
+  dictValue: string
+  orderNum: number
+  isDefault: boolean
+  status: 'ACTIVE' | 'DISABLED'
+  remark: string
+}
+
+/** 字典前端选项 */
+export interface DictOption {
+  label: string
+  value: string
+  isDefault: boolean
+}
+
+/** 系统参数 */
+export interface SysConfig {
+  configKey: string
+  configName: string
+  configValue: string
+  builtIn: boolean
+  remark: string
 }

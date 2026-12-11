@@ -41,6 +41,10 @@ export const menuConfig: MenuItem[] = [
     icon: SafetyCertificateOutlined,
     children: [
       { key: 'users', label: '用户管理', path: '/users', desc: '账号 / 密码 / 登录方式' },
+      { key: 'roles', label: '角色管理', path: '/roles', desc: 'RBAC 角色 / 菜单授权 / 用户分配' },
+      { key: 'menu', label: '菜单管理', path: '/menu', desc: '目录 / 菜单 / 按钮权限节点' },
+      { key: 'dict', label: '字典管理', path: '/dict', desc: '前端下拉统一口径' },
+      { key: 'config', label: '参数设置', path: '/config', desc: '系统 key-value 配置' },
       { key: 'identities', label: '身份管理', path: '/identities', desc: '统一身份与授权' },
       { key: 'events', label: '领域事件', path: '/events', desc: 'Outbox 事件留痕' },
       { key: 'partners', label: '供应商准入', path: '/partners', desc: '审批联动授权' }

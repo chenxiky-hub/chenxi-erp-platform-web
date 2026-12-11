@@ -11,6 +11,8 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    // 允许 cpolar 穿透域名访问（真实 OAuth2 联调用；免费版随机域名，必要时更新）
+    allowedHosts: true,
     proxy: {
       '/api': {
         target: 'http://localhost:18080',
