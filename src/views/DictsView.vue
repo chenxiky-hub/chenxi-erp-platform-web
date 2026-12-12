@@ -7,7 +7,14 @@
           <p class="subtitle">前端下拉 / 单选的统一口径来源 · 同类型下 value 唯一</p>
         </div>
         <a-space wrap>
-          <a-button @click="loadTypes" :loading="loading"><template #icon><ReloadOutlined /></template>刷新</a-button>
+          <a-input-search
+          v-model:value="typeKeyword"
+          placeholder="搜索类型编码 / 名称"
+          style="width: 220px"
+          allow-clear
+          @search="onTypeSearch"
+        />
+        <a-button @click="loadTypes" :loading="loading"><template #icon><ReloadOutlined /></template>刷新</a-button>
           <a-button v-permission="'system:dict:add'" type="primary" @click="openCreateType">
             <template #icon><PlusOutlined /></template>新建字典类型
           </a-button>
@@ -34,6 +41,14 @@
             <div class="data-header">
               <h3>{{ selectedType.dictName }}（{{ selectedType.dictType }}）</h3>
               <a-space>
+                <a-input-search
+                  v-model:value="itemKeyword"
+                  placeholder="搜索标签 / 值"
+                  style="width: 180px"
+                  size="small"
+                  allow-clear
+                  @search="loadItems(String(selectedTypeKeys[0]))"
+                />
                 <a-button v-permission="'system:dict:add'" size="small" type="primary" @click="openCreateItem">
                   <template #icon><PlusOutlined /></template>新增数据项
                 </a-button>
@@ -108,6 +123,8 @@ import {
 import type { DictType, DictData } from '@/types/api'
 
 const types = ref<DictType[]>([])
+const typeKeyword = ref('')
+const itemKeyword = ref('')
 const items = ref<DictData[]>([])
 const loading = ref(false)
 const itemsLoading = ref(false)
@@ -219,7 +236,11 @@ async function onTypeSelect({ key }: { key: string }) {
 async function loadItems(dictType: string) {
   itemsLoading.value = true
   try {
-    items.value = await listDictItems(dictType)
+    const all = await listDictItems(dictType)
+    const kw = itemKeyword.value.trim()
+    items.value = kw
+      ? all.filter(i => i.dictLabel.includes(kw) || i.dictValue.includes(kw))
+      : all
   } finally {
     itemsLoading.value = false
   }
@@ -228,10 +249,23 @@ async function loadItems(dictType: string) {
 async function loadTypes() {
   loading.value = true
   try {
-    types.value = await listDictTypes()
+    const all = await listDictTypes()
+    const kw = typeKeyword.value.trim()
+    types.value = kw
+      ? all.filter(t => t.dictType.includes(kw) || t.dictName.includes(kw))
+      : all
   } finally {
     loading.value = false
   }
+}
+
+function onTypeSearch() {
+  loadTypes().then(() => {
+    if (types.value.length > 0) {
+      selectedTypeKeys.value = [types.value[0].dictType]
+      loadItems(types.value[0].dictType)
+    }
+  })
 }
 
 onMounted(async () => {

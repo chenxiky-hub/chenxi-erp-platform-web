@@ -263,7 +263,8 @@ async function openAssign(role: Role) {
   selectedUserId.value = undefined
   assignedIds.value = await listRoleIdentities(role.roleId)
   if (users.value.length === 0) {
-    users.value = await listUsers()
+    const page = await listUsers({ pageNum: 1, pageSize: 100 })
+    users.value = page.rows
   }
   assignOpen.value = true
 }

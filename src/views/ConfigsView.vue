@@ -7,7 +7,14 @@
           <p class="subtitle">系统运行时 key-value 配置 · 内置参数不可删除</p>
         </div>
         <a-space wrap>
-          <a-button @click="loadConfigs" :loading="loading"><template #icon><ReloadOutlined /></template>刷新</a-button>
+          <a-input-search
+          v-model:value="keyword"
+          placeholder="搜索参数键 / 名称 / 值"
+          style="width: 260px"
+          allow-clear
+          @search="loadConfigs"
+        />
+        <a-button @click="loadConfigs" :loading="loading"><template #icon><ReloadOutlined /></template>刷新</a-button>
           <a-button v-permission="'system:config:edit'" type="primary" @click="openCreate">
             <template #icon><PlusOutlined /></template>新建参数
           </a-button>
@@ -69,6 +76,7 @@ import { listConfigs, createConfig, updateConfig, deleteConfig } from '@/api/rba
 import type { SysConfig } from '@/types/api'
 
 const configs = ref<SysConfig[]>([])
+const keyword = ref('')
 const loading = ref(false)
 const submitting = ref(false)
 
@@ -128,7 +136,11 @@ async function removeConfig(config: SysConfig) {
 async function loadConfigs() {
   loading.value = true
   try {
-    configs.value = await listConfigs()
+    const all = await listConfigs()
+    const kw = keyword.value.trim()
+    configs.value = kw
+      ? all.filter(c => c.configKey.includes(kw) || c.configName.includes(kw) || c.configValue.includes(kw))
+      : all
   } finally {
     loading.value = false
   }

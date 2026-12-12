@@ -57,6 +57,27 @@ export interface User {
   orgId: string
   deptId: string
   status: string
+  /** 登录方式（列表聚合展示：一人一行多渠道 tag） */
+  loginMethods?: { channel: string; externalId: string }[]
+  roles?: string[]
+  hasPassword?: boolean
+}
+
+/** 用户详情（主数据聚合：登录方式明细 + 角色 + 最近登录） */
+export interface UserDetail extends User {
+  recentLogins?: LoginLogRow[]
+}
+
+/** 登录日志行 */
+export interface LoginLogRow {
+  logId: string
+  identityId: string
+  loginName: string
+  loginType: 'PASSWORD' | 'SMS' | 'FEISHU' | 'DINGTALK'
+  success: boolean
+  failReason: string
+  ip: string
+  loginAt: string
 }
 
 /** 第三方授权页下发结果：mode=mock 时 authorizeUrl/state 为 null */

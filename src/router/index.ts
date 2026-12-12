@@ -54,6 +54,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '菜单管理' }
       },
       {
+        path: 'login-logs',
+        name: 'LoginLogs',
+        component: () => import('@/views/LoginLogsView.vue'),
+        meta: { title: '登录日志' }
+      },
+      {
         path: 'dict',
         name: 'Dicts',
         component: () => import('@/views/DictsView.vue'),

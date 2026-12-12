@@ -1,5 +1,5 @@
 import request from './request'
-import type { Role, MenuNode, DictType, DictData, DictOption, SysConfig } from '@/types/api'
+import type { Role, MenuNode, DictType, DictData, DictOption, SysConfig, LoginLogRow } from '@/types/api'
 
 // ===== 角色 =====
 
@@ -176,4 +176,16 @@ export function updateConfig(
 
 export function deleteConfig(configKey: string): Promise<void> {
   return request.delete(`/configs/${configKey}`) as Promise<void>
+}
+
+// ===== 登录日志 =====
+
+export function listLoginLogs(params?: {
+  pageNum?: number
+  pageSize?: number
+  loginType?: string
+  identityId?: string
+  success?: boolean
+}): Promise<{ rows: LoginLogRow[]; total: number }> {
+  return request.get('/login-logs', { params }) as Promise<{ rows: LoginLogRow[]; total: number }>
 }

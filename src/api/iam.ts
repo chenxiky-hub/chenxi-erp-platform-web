@@ -1,6 +1,6 @@
 import request from './request'
 import type {
-  LoginResult, SmsSendResult, Identity, DomainEvent, User, AuthorizeResult, SyncResult
+  LoginResult, SmsSendResult, Identity, DomainEvent, User, UserDetail, AuthorizeResult, SyncResult
 } from '@/types/api'
 
 /** 历史手机号直登（保留兼容） */
@@ -83,8 +83,19 @@ export function disableIdentity(identityId: string): Promise<void> {
 
 /** ===== 用户模块 ===== */
 
-export function listUsers(): Promise<User[]> {
-  return request.get('/users') as Promise<User[]>
+export function listUsers(params?: {
+  pageNum?: number
+  pageSize?: number
+  keyword?: string
+  status?: string
+  idType?: string
+}): Promise<{ rows: User[]; total: number }> {
+  return request.get('/users', { params }) as Promise<{ rows: User[]; total: number }>
+}
+
+/** 用户详情（含登录方式/角色/最近登录记录） */
+export function getUser(identityId: string): Promise<UserDetail> {
+  return request.get(`/users/${identityId}`) as Promise<UserDetail>
 }
 
 export function createUser(data: {

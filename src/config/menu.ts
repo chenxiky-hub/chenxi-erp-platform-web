@@ -37,17 +37,25 @@ export const menuConfig: MenuItem[] = [
   },
   {
     key: 'iam',
-    label: '身份权限',
+    label: '系统管理',
     icon: SafetyCertificateOutlined,
     children: [
-      { key: 'users', label: '用户管理', path: '/users', desc: '账号 / 密码 / 登录方式' },
+      { key: 'users', label: '用户管理', path: '/users', desc: '账号 / 登录方式 / 角色分配' },
       { key: 'roles', label: '角色管理', path: '/roles', desc: 'RBAC 角色 / 菜单授权 / 用户分配' },
       { key: 'menu', label: '菜单管理', path: '/menu', desc: '目录 / 菜单 / 按钮权限节点' },
-      { key: 'dict', label: '字典管理', path: '/dict', desc: '前端下拉统一口径' },
-      { key: 'config', label: '参数设置', path: '/config', desc: '系统 key-value 配置' },
+      { key: 'login-logs', label: '登录日志', path: '/login-logs', desc: '登录留痕 / 安全审计' },
       { key: 'identities', label: '身份管理', path: '/identities', desc: '统一身份与授权' },
       { key: 'events', label: '领域事件', path: '/events', desc: 'Outbox 事件留痕' },
       { key: 'partners', label: '供应商准入', path: '/partners', desc: '审批联动授权' }
+    ]
+  },
+  {
+    key: 'settings',
+    label: '系统设置',
+    icon: SettingOutlined,
+    children: [
+      { key: 'dict', label: '字典管理', path: '/dict', desc: '前端下拉统一口径' },
+      { key: 'config', label: '参数设置', path: '/config', desc: '系统 key-value 配置' }
     ]
   },
   {
