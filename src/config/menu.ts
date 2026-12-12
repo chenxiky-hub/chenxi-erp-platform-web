@@ -59,6 +59,14 @@ export const menuConfig: MenuItem[] = [
     ]
   },
   {
+    key: 'procurement',
+    label: '采购管理',
+    icon: ShoppingCartOutlined,
+    children: [
+      { key: 'po', label: '采购单管理', path: '/po', desc: '请购/审批/下推/盖章/收货/结算' }
+    ]
+  },
+  {
     key: 'product',
     label: '商品',
     icon: AppstoreOutlined,

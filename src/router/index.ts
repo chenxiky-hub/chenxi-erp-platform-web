@@ -60,6 +60,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '登录日志' }
       },
       {
+        path: 'po',
+        name: 'Po',
+        component: () => import('@/views/PoView.vue'),
+        meta: { title: '采购单管理' }
+      },
+      {
         path: 'dict',
         name: 'Dicts',
         component: () => import('@/views/DictsView.vue'),
