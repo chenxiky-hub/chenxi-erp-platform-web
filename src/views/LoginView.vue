@@ -10,7 +10,7 @@
       <a-tabs v-model:activeKey="activeTab" centered class="login-tabs">
         <!-- ① 账号密码 -->
         <a-tab-pane key="password" tab="账号密码">
-          <a-form layout="vertical" @finish="handlePasswordLogin">
+          <a-form layout="vertical" :model="pwdForm" @finish="handlePasswordLogin">
             <a-form-item label="账号">
               <a-input v-model:value="pwdForm.username" size="large" placeholder="请输入账号">
                 <template #prefix><UserOutlined /></template>
@@ -31,7 +31,7 @@
 
         <!-- ② 手机验证码 -->
         <a-tab-pane key="sms" tab="验证码登录">
-          <a-form layout="vertical" @finish="handleSmsLogin">
+          <a-form layout="vertical" :model="smsForm" @finish="handleSmsLogin">
             <a-form-item label="手机号">
               <a-input v-model:value="smsForm.mobile" size="large" placeholder="请输入手机号" :maxlength="11">
                 <template #prefix><MobileOutlined /></template>

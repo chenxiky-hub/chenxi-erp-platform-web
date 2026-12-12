@@ -11,6 +11,7 @@ export default defineConfig({
   },
   server: {
     port: 5174,
+    host: '127.0.0.1',  // 显式 IPv4：Windows 上 vite 默认可能只绑 [::1]（IPv6），浏览器解析 localhost→127.0.0.1 会连不上
     // 允许 cpolar 穿透域名访问（真实 OAuth2 联调用；免费版随机域名，必要时更新）
     allowedHosts: true,
     proxy: {
