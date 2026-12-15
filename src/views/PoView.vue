@@ -7,6 +7,7 @@
           <p class="subtitle">请购 → 审批 → 下推 → 盖章回传 → 收货 → 对账结算 · 状态机守卫</p>
         </div>
         <a-space wrap>
+          <a-button @click="openOverdue"><template #icon><BellOutlined /></template>逾期催交</a-button>
           <a-button @click="loadPos" :loading="loading"><template #icon><ReloadOutlined /></template>刷新</a-button>
           <a-button v-permission="'procurement:po:add'" type="primary" @click="openCreate">
             <template #icon><PlusOutlined /></template>新建采购单
@@ -56,6 +57,13 @@
           <template v-else-if="column.key === 'totalAmount'">
             <span class="amount">{{ record.currency }} {{ record.totalAmount }}</span>
           </template>
+          <template v-else-if="column.key === 'promisedDate'">
+            <span v-if="record.overdue" class="overdue-date">
+              {{ record.promisedDate }}<br/><a-tag color="red" style="margin:0">逾期</a-tag>
+            </span>
+            <span v-else-if="record.promisedDate">{{ record.promisedDate }}</span>
+            <span v-else class="muted">未定</span>
+          </template>
           <template v-else-if="column.key === 'lineCount'">
             {{ record.lineCount }} 行
           </template>
@@ -65,7 +73,7 @@
               <a-button v-if="record.status === 'DRAFT'" v-permission="'procurement:po:edit'" type="link" size="small" @click="doSubmit(record)">提交审批</a-button>
               <a-button v-if="record.status === 'SUBMITTED'" v-permission="'procurement:po:approve'" type="link" size="small" @click="doApprove(record, true)">通过</a-button>
               <a-button v-if="record.status === 'SUBMITTED'" v-permission="'procurement:po:approve'" type="link" size="small" danger @click="doApprove(record, false)">驳回</a-button>
-              <a-button v-if="record.status === 'APPROVED'" v-permission="'procurement:po:issue'" type="link" size="small" @click="doIssue(record)">下推</a-button>
+              <a-button v-if="record.status === 'APPROVED'" v-permission="'procurement:po:issue'" type="link" size="small" @click="openIssue(record)">下推</a-button>
               <a-button v-if="record.status === 'ISSUED'" v-permission="'procurement:po:edit'" type="link" size="small" @click="openSeal(record)">盖章回传</a-button>
               <a-button v-if="record.status === 'SEALED' || record.status === 'PARTIAL'" v-permission="'procurement:po:receive'" type="link" size="small" @click="openDetail(record, 'receive')">收货</a-button>
               <a-button v-if="record.status === 'RECEIVED'" v-permission="'procurement:po:settle'" type="link" size="small" @click="doSettle(record)">结算</a-button>
@@ -86,6 +94,12 @@
           <a-descriptions-item label="供应商" :span="2"><code>{{ detailPo.supplierId }}</code></a-descriptions-item>
           <a-descriptions-item label="审批单号">{{ detailPo.approvalId || '—' }}</a-descriptions-item>
           <a-descriptions-item label="盖章文件">{{ detailPo.sealFileUrl || '—' }}</a-descriptions-item>
+          <a-descriptions-item label="承诺交期">
+            <span v-if="detailPo.overdue" class="overdue-date">
+              <a-tag color="red">逾期</a-tag>{{ detailPo.promisedDate }}
+            </span>
+            <span v-else>{{ detailPo.promisedDate || '未定' }}</span>
+          </a-descriptions-item>
           <a-descriptions-item label="备注" :span="2">{{ detailPo.remark || '—' }}</a-descriptions-item>
         </a-descriptions>
 
@@ -94,12 +108,17 @@
           <a-table :columns="lineColumns" :data-source="detailPo.lines" :pagination="false" size="small" row-key="lineId">
             <template #bodyCell="{ column, record }">
               <template v-if="column.key === 'receive'">
-                <a-space v-if="canReceive">
-                  <a-input-number v-model:value="receiveQty[record.lineId]" size="small" :min="0.01" style="width: 100px" placeholder="数量" />
+                <a-space v-if="canReceive" :size="4">
+                  <a-input-number v-model:value="receiveQty[record.lineId]" size="small" :min="0.01" style="width: 85px" placeholder="到货" />
+                  <a-input-number v-model:value="rejectedQty[record.lineId]" size="small" :min="0" style="width: 85px" placeholder="不良" />
                   <a-button v-permission="'procurement:po:receive'" size="small" type="primary"
                     :disabled="!receiveQty[record.lineId]" @click="doReceive(record)">收货</a-button>
                 </a-space>
                 <span v-else class="muted">—</span>
+              </template>
+              <template v-else-if="column.key === 'rejectedQty'">
+                <a-tag v-if="Number(record.rejectedQty) > 0" color="red">{{ record.rejectedQty }}</a-tag>
+                <span v-else class="muted">0</span>
               </template>
               <template v-else-if="column.key === 'progress'">
                 {{ record.receivedQty }} / {{ record.qty }}
@@ -115,7 +134,7 @@
             <a-button v-if="detailPo.status === 'DRAFT'" v-permission="'procurement:po:edit'" type="primary" @click="doSubmit(detailPo)">提交审批</a-button>
             <a-button v-if="detailPo.status === 'SUBMITTED'" v-permission="'procurement:po:approve'" type="primary" @click="doApprove(detailPo, true)">审批通过</a-button>
             <a-button v-if="detailPo.status === 'SUBMITTED'" v-permission="'procurement:po:approve'" danger @click="doApprove(detailPo, false)">驳回</a-button>
-            <a-button v-if="detailPo.status === 'APPROVED'" v-permission="'procurement:po:issue'" type="primary" @click="doIssue(detailPo)">下推供应商</a-button>
+            <a-button v-if="detailPo.status === 'APPROVED'" v-permission="'procurement:po:issue'" type="primary" @click="openIssue(detailPo)">下推供应商</a-button>
             <a-button v-if="detailPo.status === 'ISSUED'" v-permission="'procurement:po:edit'" type="primary" @click="openSeal(detailPo)">盖章回传</a-button>
             <a-button v-if="detailPo.status === 'RECEIVED'" v-permission="'procurement:po:settle'" type="primary" @click="doSettle(detailPo)">对账结算</a-button>
           </a-space>
@@ -152,6 +171,32 @@
       </a-form>
     </a-modal>
 
+    <!-- 下推（带交期） -->
+    <a-modal v-model:open="issueOpen" title="下推供应商" @ok="submitIssue" :confirm-loading="submitting" destroy-on-close>
+      <p class="seal-tip">下推即 PO 正式发给供应商。请填写承诺交期——逾期会进催交清单。</p>
+      <a-form layout="vertical">
+        <a-form-item label="承诺交期" required>
+          <a-date-picker v-model:value="issueDate" style="width: 100%" value-format="YYYY-MM-DD" />
+        </a-form-item>
+      </a-form>
+    </a-modal>
+
+    <!-- 逾期催交清单 -->
+    <a-modal v-model:open="overdueOpen" title="逾期催交清单" :footer="null" width="720px">
+      <p class="seal-tip">已下推未收齐且超过承诺交期的 PO（催交 Agent 的数据底座）。</p>
+      <a-table :columns="overdueColumns" :data-source="overdueRows" :loading="overdueLoading"
+               :pagination="false" size="small" row-key="poId">
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'overdueDays'">
+            <a-tag color="red">逾期 {{ record.overdueDays }} 天</a-tag>
+          </template>
+          <template v-else-if="column.key === 'status'">
+            <a-tag :color="statusColor(record.status)">{{ statusLabel(record.status) }}</a-tag>
+          </template>
+        </template>
+      </a-table>
+    </a-modal>
+
     <!-- 盖章回传 -->
     <a-modal v-model:open="sealOpen" title="盖章回传" @ok="submitSeal" :confirm-loading="submitting" destroy-on-close>
       <p class="seal-tip">上传/填写供应商盖章回传的 PO 文件地址，确认后该单可安排收货。</p>
@@ -167,29 +212,32 @@
 <script setup lang="ts">
 import { ref, reactive, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
-import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { BellOutlined, PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
 import {
-  listPo, getPo, createPo, submitPo, approvePo, rejectPo, issuePo, sealPo, receivePo, settlePo
+  listPo, getPo, createPo, submitPo, approvePo, rejectPo, sealPo, settlePo,
+  issuePoWithDate, receivePoWithQc, listOverduePo
 } from '@/api/procurement'
 import type { PoView } from '@/api/procurement'
 
 const columns = [
-  { title: 'PO 单号', key: 'poNo', width: 170 },
-  { title: '状态', key: 'status', width: 110 },
-  { title: '金额', key: 'totalAmount', width: 140 },
-  { title: '行项', key: 'lineCount', width: 80 },
+  { title: 'PO 单号', key: 'poNo', width: 160 },
+  { title: '状态', key: 'status', width: 100 },
+  { title: '金额', key: 'totalAmount', width: 120 },
+  { title: '交期', key: 'promisedDate', width: 110 },
+  { title: '行项', key: 'lineCount', width: 70 },
   { title: '供应商', dataIndex: 'supplierId', ellipsis: true },
   { title: '备注', dataIndex: 'remark', ellipsis: true },
   { title: '操作', key: 'action', width: 280 }
 ]
 
 const lineColumns = [
-  { title: 'SKU', dataIndex: 'sku', width: 140 },
-  { title: '数量', dataIndex: 'qty', width: 90 },
-  { title: '单价', dataIndex: 'unitPrice', width: 90 },
-  { title: '金额', dataIndex: 'amount', width: 100 },
-  { title: '收货进度', key: 'progress', width: 120 },
-  { title: '收货操作', key: 'receive', width: 200 }
+  { title: 'SKU', dataIndex: 'sku', width: 130 },
+  { title: '数量', dataIndex: 'qty', width: 80 },
+  { title: '单价', dataIndex: 'unitPrice', width: 80 },
+  { title: '金额', dataIndex: 'amount', width: 90 },
+  { title: '收货进度', key: 'progress', width: 110 },
+  { title: '不良', key: 'rejectedQty', width: 70 },
+  { title: '质检收货', key: 'receive', width: 240 }
 ]
 
 const statusOptions = [
@@ -211,6 +259,15 @@ const flowSteps = [
   { value: 'SEALED', label: '盖章' },
   { value: 'RECEIVED', label: '收货' },
   { value: 'SETTLED', label: '结算' }
+]
+
+const overdueColumns = [
+  { title: 'PO 单号', dataIndex: 'poNo', width: 150 },
+  { title: '供应商', dataIndex: 'supplierId', ellipsis: true },
+  { title: '状态', key: 'status', width: 100 },
+  { title: '交期', dataIndex: 'promisedDate', width: 100 },
+  { title: '金额', key: 'totalAmount', width: 110 },
+  { title: '逾期', key: 'overdueDays', width: 100 }
 ]
 
 const pos = ref<PoView[]>([])
@@ -254,6 +311,7 @@ function onSearch() {
 const detailOpen = ref(false)
 const detailPo = ref<PoView | null>(null)
 const receiveQty = reactive<Record<string, number | undefined>>({})
+const rejectedQty = reactive<Record<string, number | undefined>>({})
 
 const canReceive = computed(() =>
   detailPo.value && (detailPo.value.status === 'SEALED' || detailPo.value.status === 'PARTIAL'))
@@ -294,15 +352,6 @@ async function doApprove(po: PoView, pass: boolean) {
   } catch (e: any) { message.error(e?.message || '操作失败') }
 }
 
-async function doIssue(po: PoView) {
-  try {
-    await issuePo(po.poId)
-    message.success('已下推供应商（在途事件已发布）')
-    await loadPos()
-    if (detailOpen.value) detailPo.value = await getPo(po.poId)
-  } catch (e: any) { message.error(e?.message || '操作失败') }
-}
-
 async function doSettle(po: PoView) {
   try {
     await settlePo(po.poId)
@@ -315,9 +364,14 @@ async function doSettle(po: PoView) {
 async function doReceive(line: any) {
   if (!detailPo.value || !receiveQty[line.lineId]) return
   try {
-    await receivePo(detailPo.value.poId, line.lineId, receiveQty[line.lineId]!)
-    message.success(`行项 ${line.sku} 收货成功`)
+    const arrived = receiveQty[line.lineId]!
+    const rejected = rejectedQty[line.lineId] || 0
+    await receivePoWithQc(detailPo.value.poId, line.lineId, arrived, rejected)
+    message.success(rejected > 0
+      ? `行项 ${line.sku} 收货成功（良品 ${arrived - rejected}，不良 ${rejected} 待退换）`
+      : `行项 ${line.sku} 收货成功`)
     receiveQty[line.lineId] = undefined
+    rejectedQty[line.lineId] = undefined
     detailPo.value = await getPo(detailPo.value.poId)
     await loadPos()
   } catch (e: any) { message.error(e?.message || '收货失败') }
@@ -350,6 +404,59 @@ async function submitSeal() {
     message.error(e?.message || '操作失败')
   } finally {
     submitting.value = false
+  }
+}
+
+// ===== 下推（带交期） =====
+const issueOpen = ref(false)
+const issueTarget = ref<PoView | null>(null)
+const issueDate = ref('')
+
+function openIssue(po: PoView) {
+  issueTarget.value = po
+  // 默认建议：14 天后（电商常用补货周期）
+  const d = new Date()
+  d.setDate(d.getDate() + 14)
+  issueDate.value = d.toISOString().slice(0, 10)
+  issueOpen.value = true
+}
+
+async function submitIssue() {
+  if (!issueDate.value) {
+    message.warning('请填写承诺交期（电商断货=断销售）')
+    return
+  }
+  submitting.value = true
+  try {
+    await issuePoWithDate(issueTarget.value!.poId, issueDate.value)
+    message.success(`已下推，承诺交期 ${issueDate.value}（在途事件已发布）`)
+    issueOpen.value = false
+    await loadPos()
+    if (detailOpen.value && detailPo.value) detailPo.value = await getPo(detailPo.value.poId)
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || e?.message || '操作失败')
+  } finally {
+    submitting.value = false
+  }
+}
+
+// ===== 逾期清单 =====
+const overdueOpen = ref(false)
+const overdueRows = ref<(PoView & { overdueDays: number })[]>([])
+const overdueTotal = ref(0)
+const overdueLoading = ref(false)
+
+async function openOverdue() {
+  overdueOpen.value = true
+  overdueLoading.value = true
+  try {
+    const r = await listOverduePo({ pageSize: 50 })
+    overdueRows.value = r.rows
+    overdueTotal.value = r.total
+  } catch (e: any) {
+    message.error(e?.message || '加载失败')
+  } finally {
+    overdueLoading.value = false
   }
 }
 
@@ -428,4 +535,5 @@ onMounted(loadPos)
 .line-row { display: flex; gap: 8px; margin-bottom: 8px; align-items: center; }
 .muted { color: #ccc; }
 .seal-tip { color: #999; font-size: 13px; margin-bottom: 12px; }
+.overdue-date { color: #ff4d4f; line-height: 1.4; }
 </style>

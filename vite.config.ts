@@ -20,6 +20,10 @@ export default defineConfig({
         target: 'http://localhost:18081',
         changeOrigin: true
       },
+      '/api/req': {
+        target: 'http://localhost:18081',
+        changeOrigin: true
+      },
       '/api': {
         target: 'http://localhost:18080',
         changeOrigin: true

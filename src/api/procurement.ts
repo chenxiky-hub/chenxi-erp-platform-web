@@ -12,6 +12,8 @@ export interface PoView {
   receivedAmount: string
   approvalId: string
   sealFileUrl: string
+  promisedDate?: string
+  overdue?: boolean
   remark: string
   lines: PoLineView[]
 }
@@ -23,6 +25,7 @@ export interface PoLineView {
   unitPrice: string
   amount: string
   receivedQty: string
+  rejectedQty?: string
   remark: string
 }
 
@@ -78,3 +81,85 @@ export function settlePo(poId: string): Promise<PoView> {
   return request.post(`/po/${poId}/settle`) as Promise<PoView>
 }
 
+
+// ===== 备货需求（电商采购源头） =====
+
+export interface ReqLineView {
+  lineId: string
+  sku: string
+  qty: string
+  supplierId: string
+  convertedQty: string
+  pending: string
+  remark: string
+}
+
+export interface ReqView {
+  requisitionId: string
+  reqNo: string
+  source: string
+  status: string
+  createdBy: string
+  remark: string
+  lineCount: number
+  lines: ReqLineView[]
+}
+
+export function listReq(params?: {
+  pageNum?: number
+  pageSize?: number
+  status?: string
+  keyword?: string
+}): Promise<{ rows: ReqView[]; total: number }> {
+  return request.get('/req', { params }) as Promise<{ rows: ReqView[]; total: number }>
+}
+
+export function getReq(id: string): Promise<ReqView> {
+  return request.get(`/req/${id}`) as Promise<ReqView>
+}
+
+export function createReq(data: {
+  source?: string
+  remark?: string
+  lines: { sku: string; qty: number; supplierId: string; remark?: string }[]
+}): Promise<ReqView> {
+  return request.post('/req', data) as Promise<ReqView>
+}
+
+export function confirmReq(id: string): Promise<ReqView> {
+  return request.post(`/req/${id}/confirm`) as Promise<ReqView>
+}
+
+export function cancelReq(id: string): Promise<ReqView> {
+  return request.post(`/req/${id}/cancel`) as Promise<ReqView>
+}
+
+export function convertReq(id: string, currency?: string): Promise<{
+  requisition: ReqView
+  pos: { poId: string; poNo: string; supplierId: string; lineCount: number; status: string }[]
+}> {
+  return request.post(`/req/${id}/convert`, { currency }) as Promise<{
+    requisition: ReqView
+    pos: { poId: string; poNo: string; supplierId: string; lineCount: number; status: string }[]
+  }>
+}
+
+// ===== 逾期（催交底座） =====
+
+export function listOverduePo(params?: {
+  pageNum?: number
+  pageSize?: number
+}): Promise<{ rows: (PoView & { overdueDays: number })[]; total: number }> {
+  return request.get('/po/overdue-list', { params }) as Promise<{ rows: (PoView & { overdueDays: number })[]; total: number }>
+}
+
+// ===== 质检收货升级 =====
+
+export function receivePoWithQc(poId: string, lineId: string, qty: number, rejectedQty?: number): Promise<PoView> {
+  return request.post(`/po/${poId}/receive`, { lineId, qty, rejectedQty }) as Promise<PoView>
+}
+
+// issue 增加交期参数（覆盖旧版）
+export function issuePoWithDate(poId: string, promisedDate: string): Promise<PoView> {
+  return request.post(`/po/${poId}/issue`, { promisedDate }) as Promise<PoView>
+}
