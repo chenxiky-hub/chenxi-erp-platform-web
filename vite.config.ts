@@ -28,6 +28,14 @@ export default defineConfig({
         target: 'http://localhost:18081',
         changeOrigin: true
       },
+      '/api/product': {
+        target: 'http://localhost:18082',
+        changeOrigin: true
+      },
+      '/api/masterdata': {
+        target: 'http://localhost:18082',
+        changeOrigin: true
+      },
       '/api': {
         target: 'http://localhost:18080',
         changeOrigin: true

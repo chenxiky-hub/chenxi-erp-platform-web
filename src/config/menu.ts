@@ -59,6 +59,15 @@ export const menuConfig: MenuItem[] = [
     ]
   },
   {
+    key: 'product',
+    label: '商品管理',
+    icon: AppstoreOutlined,
+    children: [
+      { key: 'products', label: '商品管理', path: '/products', desc: '建品/立项/核验/可刊登' },
+      { key: 'masterdata', label: '基础数据', path: '/masterdata', desc: '店铺/平台映射/币种' }
+    ]
+  },
+  {
     key: 'procurement',
     label: '采购管理',
     icon: ShoppingCartOutlined,
