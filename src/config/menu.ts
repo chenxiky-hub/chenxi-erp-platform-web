@@ -63,7 +63,8 @@ export const menuConfig: MenuItem[] = [
     label: '采购管理',
     icon: ShoppingCartOutlined,
     children: [
-      { key: 'req', label: '备货需求', path: '/req', desc: '补货计划 · 按供应商拆单转 PO' },
+      { key: 'req', label: '备货需求', path: '/req', desc: '补货计划 · 审批 · 生成请购单' },
+      { key: 'pr', label: '请购单(跟单)', path: '/pr', desc: '跟单核价 · 下推拆 PO' },
       { key: 'po', label: '采购单管理', path: '/po', desc: '审批/下推(交期)/盖章/质检收货/结算' }
     ]
   },

@@ -66,6 +66,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '备货需求' }
       },
       {
+        path: 'pr',
+        name: 'PurchaseRequest',
+        component: () => import('@/views/PrView.vue'),
+        meta: { title: '请购单' }
+      },
+      {
         path: 'po',
         name: 'Po',
         component: () => import('@/views/PoView.vue'),

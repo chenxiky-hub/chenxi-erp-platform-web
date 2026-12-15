@@ -15,10 +15,12 @@
       </div>
 
       <div class="search-bar">
-        <a-select v-model:value="query.status" placeholder="状态" style="width: 130px" allow-clear @change="onSearch">
+        <a-select v-model:value="query.status" placeholder="状态" style="width: 150px" allow-clear @change="onSearch">
           <a-select-option value="DRAFT">草稿</a-select-option>
-          <a-select-option value="CONFIRMED">已确认（可转单）</a-select-option>
-          <a-select-option value="CONVERTED">已转出</a-select-option>
+          <a-select-option value="SUBMITTED">待审批</a-select-option>
+          <a-select-option value="APPROVED">已审批（可生成PR）</a-select-option>
+          <a-select-option value="REJECTED">已驳回</a-select-option>
+          <a-select-option value="CONVERTED">已转请购</a-select-option>
           <a-select-option value="CANCELLED">已取消</a-select-option>
         </a-select>
         <a-input-search
@@ -59,9 +61,11 @@
           <template v-else-if="column.key === 'action'">
             <a-space>
               <a-button type="link" size="small" @click="openDetail(record)">详情</a-button>
-              <a-button v-if="record.status === 'DRAFT'" v-permission="'procurement:po:edit'" type="link" size="small" @click="doConfirm(record)">确认</a-button>
-              <a-button v-if="record.status === 'CONFIRMED'" v-permission="'procurement:po:add'" type="link" size="small" @click="openConvert(record)">转采购单</a-button>
-              <a-popconfirm v-if="record.status === 'DRAFT' || record.status === 'CONFIRMED'" title="确认取消该需求？" @confirm="doCancel(record)">
+              <a-button v-if="record.status === 'DRAFT'" v-permission="'procurement:po:edit'" type="link" size="small" @click="doSubmit(record)">提交审批</a-button>
+              <a-button v-if="record.status === 'SUBMITTED'" v-permission="'procurement:po:approve'" type="link" size="small" @click="doApprove(record, true)">通过</a-button>
+              <a-button v-if="record.status === 'SUBMITTED'" v-permission="'procurement:po:approve'" type="link" size="small" danger @click="doApprove(record, false)">驳回</a-button>
+              <a-button v-if="record.status === 'APPROVED'" v-permission="'procurement:po:add'" type="link" size="small" @click="doGeneratePr(record)">生成请购单</a-button>
+              <a-popconfirm v-if="record.status === 'DRAFT' || record.status === 'SUBMITTED'" title="确认取消该需求？" @confirm="doCancel(record)">
                 <a-button v-permission="'procurement:po:edit'" type="link" size="small" danger>取消</a-button>
               </a-popconfirm>
             </a-space>
@@ -114,28 +118,17 @@
       </a-form>
     </a-modal>
 
-    <!-- 转单预览 -->
-    <a-modal v-model:open="convertOpen" title="转采购单（按供应商拆单）" @ok="submitConvert" :confirm-loading="submitting" width="560px" destroy-on-close>
-      <p class="convert-tip">将按建议供应商把行项拆分合并为多个采购单（草稿态，补价后走审批）。</p>
-      <div v-if="convertPreview.length">
-        <div v-for="(g, i) in convertPreview" :key="i" class="convert-group">
-          <a-tag color="blue">供应商 {{ g.supplierId }}</a-tag>
-          <span class="convert-lines">{{ g.skus.join('、') }}</span>
-        </div>
-      </div>
-    </a-modal>
-
-    <!-- 转单结果 -->
-    <a-modal v-model:open="resultOpen" title="转单成功" :footer="null" width="560px">
-      <a-result status="success" :title="`已创建 ${convertResult.length} 张采购单`">
+    <!-- PR 生成结果 -->
+    <a-modal v-model:open="prResultOpen" title="请购单已生成" :footer="null" width="520px">
+      <a-result status="success" title="请购单已生成">
         <template #extra>
-          <div class="result-list">
-            <div v-for="po in convertResult" :key="po.poId" class="result-item">
-              <code>{{ po.poNo }}</code>
-              <span class="muted">供应商 {{ po.supplierId }} · {{ po.lineCount }} 行 · 草稿</span>
+          <div class="result-list" v-if="prResult">
+            <div class="result-item">
+              <code>{{ prResult.prNo }}</code>
+              <span class="muted">{{ prResult.lineCount }} 行 · 待跟单确认</span>
             </div>
           </div>
-          <a-button type="primary" @click="gotoPo">去补价格/提交审批</a-button>
+          <a-button type="primary" @click="gotoPr">去跟单确认（补价格）</a-button>
         </template>
       </a-result>
     </a-modal>
@@ -147,7 +140,7 @@ import { ref, reactive, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import { useRouter } from 'vue-router'
 import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
-import { listReq, getReq, createReq, confirmReq, cancelReq, convertReq } from '@/api/procurement'
+import { listReq, getReq, createReq, cancelReq, submitReq, approveReq, rejectReq, generatePrFromReq } from '@/api/procurement'
 import type { ReqView } from '@/api/procurement'
 
 const router = useRouter()
@@ -213,14 +206,40 @@ async function openDetail(record: ReqView) {
   }
 }
 
-// ===== 确认/取消 =====
-async function doConfirm(req: ReqView) {
+// ===== 审批链（对齐上家：需求→审批→PR） =====
+async function doSubmit(req: ReqView) {
   try {
-    await confirmReq(req.requisitionId)
-    message.success('已确认，可转采购单')
+    await submitReq(req.requisitionId)
+    message.success('已提交审批')
     await loadReqs()
     if (detailOpen.value && detailReq.value) detailReq.value = await getReq(req.requisitionId)
   } catch (e: any) { message.error(e?.message || '操作失败') }
+}
+
+async function doApprove(req: ReqView, pass: boolean) {
+  try {
+    if (pass) {
+      await approveReq(req.requisitionId)
+      message.success('审批通过，可生成请购单')
+    } else {
+      await rejectReq(req.requisitionId)
+      message.success('已驳回')
+    }
+    await loadReqs()
+    if (detailOpen.value && detailReq.value) detailReq.value = await getReq(req.requisitionId)
+  } catch (e: any) { message.error(e?.message || '操作失败') }
+}
+
+async function doGeneratePr(req: ReqView) {
+  try {
+    const result = await generatePrFromReq(req.requisitionId)
+    message.success(`请购单 ${result.pr.prNo} 已生成，请通知跟单确认价格`)
+    prResult.value = result.pr
+    prResultOpen.value = true
+    await loadReqs()
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || e?.message || '生成失败')
+  }
 }
 
 async function doCancel(req: ReqView) {
@@ -231,45 +250,13 @@ async function doCancel(req: ReqView) {
   } catch (e: any) { message.error(e?.message || '操作失败') }
 }
 
-// ===== 转单 =====
-const convertOpen = ref(false)
-const convertTarget = ref<ReqView | null>(null)
-const convertPreview = ref<{ supplierId: string; skus: string[] }[]>([])
-const resultOpen = ref(false)
-const convertResult = ref<{ poId: string; poNo: string; supplierId: string; lineCount: number }[]>([])
+// ===== PR 生成结果 =====
+const prResultOpen = ref(false)
+const prResult = ref<{ prId: string; prNo: string; lineCount: number; status: string } | null>(null)
 
-function openConvert(req: ReqView) {
-  convertTarget.value = req
-  // 客户端预览：按供应商归组
-  const groups: Record<string, string[]> = {}
-  for (const line of req.lines) {
-    if (Number(line.pending) > 0) {
-      ;(groups[line.supplierId] = groups[line.supplierId] || []).push(line.sku)
-    }
-  }
-  convertPreview.value = Object.entries(groups).map(([supplierId, skus]) => ({ supplierId, skus }))
-  convertOpen.value = true
-}
-
-async function submitConvert() {
-  if (!convertTarget.value) return
-  submitting.value = true
-  try {
-    const result = await convertReq(convertTarget.value.requisitionId)
-    convertResult.value = result.pos
-    convertOpen.value = false
-    resultOpen.value = true
-    await loadReqs()
-  } catch (e: any) {
-    message.error(e?.response?.data?.message || e?.message || '转单失败')
-  } finally {
-    submitting.value = false
-  }
-}
-
-function gotoPo() {
-  resultOpen.value = false
-  router.push('/po')
+function gotoPr() {
+  prResultOpen.value = false
+  router.push('/pr')
 }
 
 // ===== 新建 =====
@@ -306,14 +293,16 @@ async function submitCreate() {
 // ===== 展示辅助 =====
 function statusLabel(s: string) {
   const map: Record<string, string> = {
-    DRAFT: '草稿', CONFIRMED: '已确认', CONVERTED: '已转出', CANCELLED: '已取消'
+    DRAFT: '草稿', SUBMITTED: '待审批', APPROVED: '已审批', REJECTED: '已驳回',
+    CONVERTED: '已转请购', CANCELLED: '已取消'
   }
   return map[s] || s
 }
 
 function statusColor(s: string) {
   const map: Record<string, string> = {
-    DRAFT: 'default', CONFIRMED: 'processing', CONVERTED: 'success', CANCELLED: 'red'
+    DRAFT: 'default', SUBMITTED: 'processing', APPROVED: 'cyan', REJECTED: 'red',
+    CONVERTED: 'success', CANCELLED: 'red'
   }
   return map[s] || 'default'
 }
