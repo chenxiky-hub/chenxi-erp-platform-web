@@ -16,15 +16,16 @@ export default defineConfig({
     allowedHosts: true,
     proxy: {
       // 采购域走 18081，其余走 iam 18080
+      // 注意：/api/pr 是「前缀匹配」，会吞掉 /api/product！必须用正则锚定路径边界
+      '^/api/pr(/|$)': {
+        target: 'http://localhost:18081',
+        changeOrigin: true
+      },
       '/api/po': {
         target: 'http://localhost:18081',
         changeOrigin: true
       },
       '/api/req': {
-        target: 'http://localhost:18081',
-        changeOrigin: true
-      },
-      '/api/pr': {
         target: 'http://localhost:18081',
         changeOrigin: true
       },
