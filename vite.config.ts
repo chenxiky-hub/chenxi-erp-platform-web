@@ -15,34 +15,9 @@ export default defineConfig({
     // 允许 cpolar 穿透域名访问（真实 OAuth2 联调用；免费版随机域名，必要时更新）
     allowedHosts: true,
     proxy: {
-      // 采购域走 18081，其余走 iam 18080
-      // 注意：/api/pr 是「前缀匹配」，会吞掉 /api/product！必须用正则锚定路径边界
-      '^/api/pr(/|$)': {
-        target: 'http://localhost:18081',
-        changeOrigin: true
-      },
-      '/api/po': {
-        target: 'http://localhost:18081',
-        changeOrigin: true
-      },
-      '/api/req': {
-        target: 'http://localhost:18081',
-        changeOrigin: true
-      },
-      '/api/approval': {
-        target: 'http://localhost:18083',
-        changeOrigin: true
-      },
-      '/api/product': {
-        target: 'http://localhost:18082',
-        changeOrigin: true
-      },
-      '/api/masterdata': {
-        target: 'http://localhost:18082',
-        changeOrigin: true
-      },
+      // 统一入口：全部走网关 8080（网关内部路由四域：iam/procurement/product/approval）
       '/api': {
-        target: 'http://localhost:18080',
+        target: 'http://localhost:8080',
         changeOrigin: true
       }
     }
