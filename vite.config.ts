@@ -29,6 +29,10 @@ export default defineConfig({
         target: 'http://localhost:18081',
         changeOrigin: true
       },
+      '/api/approval': {
+        target: 'http://localhost:18083',
+        changeOrigin: true
+      },
       '/api/product': {
         target: 'http://localhost:18082',
         changeOrigin: true

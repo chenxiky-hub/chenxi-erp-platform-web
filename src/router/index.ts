@@ -54,6 +54,12 @@ const routes: RouteRecordRaw[] = [
         meta: { title: '菜单管理' }
       },
       {
+        path: 'approval',
+        name: 'Approval',
+        component: () => import('@/views/ApprovalView.vue'),
+        meta: { title: '审批中心' }
+      },
+      {
         path: 'login-logs',
         name: 'LoginLogs',
         component: () => import('@/views/LoginLogsView.vue'),
