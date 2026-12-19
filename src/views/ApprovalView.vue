@@ -10,6 +10,7 @@
           <a-radio-group v-model:value="viewMode" button-style="solid" @change="onViewChange">
             <a-radio-button value="pending">我的待办</a-radio-button>
             <a-radio-button value="all">全部审批</a-radio-button>
+            <a-radio-button value="config">流程配置</a-radio-button>
           </a-radio-group>
           <a-button @click="load" :loading="loading"><template #icon><ReloadOutlined /></template>刷新</a-button>
         </a-space>
@@ -52,8 +53,14 @@
       >
         <template #bodyCell="{ column, record }">
           <template v-if="column.key === 'biz'">
-            <a-tag :color="bizColor(record.bizType)">{{ bizLabel(record.bizType) }}</a-tag>
-            <span class="biz-no">{{ record.bizNo || record.bizId.slice(0, 18) }}</span>
+            <template v-if="viewMode === 'config'">
+              <a-tag :color="bizColor(record.bizType)">{{ record.bizType }}</a-tag>
+              <span>{{ record.bizName }}</span>
+            </template>
+            <template v-else>
+              <a-tag :color="bizColor(record.bizType)">{{ bizLabel(record.bizType) }}</a-tag>
+              <span class="biz-no">{{ record.bizNo || record.bizId.slice(0, 18) }}</span>
+            </template>
           </template>
           <template v-else-if="column.key === 'amount'">
             <span class="amount">{{ record.currency }} {{ record.amount }}</span>
@@ -79,6 +86,80 @@
           </template>
         </template>
       </a-table>
+    </a-card>
+
+    <!-- ===== 流程配置（页面配置化） ===== -->
+    <a-card v-if="viewMode === 'config'" :bordered="false" class="config-card">
+      <div class="config-header">
+        <h3 class="config-title">审批流程配置</h3>
+        <p class="config-tip">不同业务独立配置审批链（金额分档 + 节点角色）与审批号前缀 · 保存即时生效，无需重启</p>
+        <a-button v-permission="'approval:ticket:act'" type="primary" size="small" @click="openConfigCreate">
+          <template #icon><PlusOutlined /></template>新增业务配置
+        </a-button>
+      </div>
+
+      <a-table :columns="configColumns" :data-source="flowConfigs" :loading="configLoading"
+               row-key="configId" :pagination="false" size="middle">
+        <template #bodyCell="{ column, record }">
+          <template v-if="column.key === 'enabled'">
+            <a-switch :checked="record.enabled" @change="(v: any) => toggleConfig(record, v)" />
+          </template>
+          <template v-else-if="column.key === 'tiers'">
+            <div v-for="(t, i) in record.tiers" :key="i" class="tier-row">
+              <span class="tier-label">{{ i === record.tiers.length - 1 ? `> ${(record.tiers[i-1]?.maxAmount ?? 0).toLocaleString()}` : `≤ ${t.maxAmount.toLocaleString()}` }}</span>
+              <template v-if="t.chain.length === 0">
+                <a-tag color="green">免审</a-tag>
+              </template>
+              <template v-else>
+                <a-tag v-for="(role, j) in t.chain" :key="j" color="blue" class="tier-role">
+                  {{ roleLabel(role) }}<span v-if="j < t.chain.length - 1" class="tier-arrow">→</span>
+                </a-tag>
+              </template>
+            </div>
+          </template>
+          <template v-else-if="column.key === 'action'">
+            <a-button v-permission="'approval:ticket:act'" type="link" size="small" @click="openConfigEdit(record)">编辑</a-button>
+          </template>
+        </template>
+      </a-table>
+
+      <!-- 配置编辑弹窗 -->
+      <a-modal v-model:open="configEditOpen" :title="configForm.bizType ? `编辑「${configForm.bizName}」审批流` : '新增业务审批流'"
+               @ok="submitConfig" :confirm-loading="configSubmitting" width="640px" destroy-on-close>
+        <a-form layout="vertical">
+          <div class="config-form-row">
+            <a-form-item label="业务类型（唯一标识）" required style="width: 200px">
+              <a-input v-model:value="configForm.bizType" :disabled="!!editingConfigId" placeholder="如 PO / PAYMENT" />
+            </a-form-item>
+            <a-form-item label="业务名" required style="width: 180px">
+              <a-input v-model:value="configForm.bizName" placeholder="如：采购单" />
+            </a-form-item>
+            <a-form-item label="审批号前缀" style="width: 150px">
+              <a-input v-model:value="configForm.ticketPrefix" placeholder="APPR-PO" />
+            </a-form-item>
+          </div>
+
+          <a-form-item label="档位规则（金额上限 → 审批链；最后一档为兜底）" required>
+            <div v-for="(tier, i) in configForm.tiers" :key="i" class="tier-edit-row">
+              <span class="tier-seq">{{ i + 1 }}</span>
+              <a-input-number v-model:value="tier.maxAmount" :min="1" style="width: 150px"
+                              :disabled="i === configForm.tiers.length - 1"
+                              :placeholder="i === configForm.tiers.length - 1 ? '兜底(∞)' : '金额上限'" />
+              <span class="tier-sep">→</span>
+              <a-select v-model:value="tier.chain" mode="multiple" style="flex: 1"
+                        placeholder="审批链（顺序即层级，空=免审）" :options="roleOptions" />
+              <a-button type="link" danger size="small" :disabled="configForm.tiers.length <= 1"
+                        @click="configForm.tiers.splice(i, 1)">删</a-button>
+            </div>
+            <a-button type="dashed" block size="small" @click="addTier">
+              <template #icon><PlusOutlined /></template>加一档
+            </a-button>
+            <p class="tier-tip">角色：manager=主管 · director=总监 · finance=财务 · planner=计划主管（需在 iam 建同名角色并挂给人）</p>
+          </a-form-item>
+
+          <a-form-item label="备注"><a-input v-model:value="configForm.remark" /></a-form-item>
+        </a-form>
+      </a-modal>
     </a-card>
 
     <!-- 审批操作弹窗 -->
@@ -132,9 +213,26 @@
 <script setup lang="ts">
 import { ref, reactive, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
-import { ReloadOutlined } from '@ant-design/icons-vue'
-import { myPending, listApproval, actApproval } from '@/api/approval'
+import { PlusOutlined, ReloadOutlined } from '@ant-design/icons-vue'
+import { myPending, listApproval, actApproval, listFlowConfigs, saveFlowConfig } from '@/api/approval'
+import type { FlowConfigView } from '@/api/approval'
 import type { TicketView } from '@/api/approval'
+
+const configColumns = [
+  { title: '业务', key: 'biz', width: 170 },
+  { title: '审批号前缀', dataIndex: 'ticketPrefix', width: 110 },
+  { title: '档位规则（金额 → 审批链）', key: 'tiers' },
+  { title: '启用', key: 'enabled', width: 70 },
+  { title: '备注', dataIndex: 'remark', ellipsis: true, width: 150 },
+  { title: '操作', key: 'action', width: 70 }
+]
+
+const roleOptions = [
+  { value: 'manager', label: '主管' },
+  { value: 'director', label: '总监' },
+  { value: 'finance', label: '财务' },
+  { value: 'planner', label: '计划主管' }
+]
 
 const columns = [
   { title: '业务', key: 'biz', width: 220 },
@@ -145,7 +243,7 @@ const columns = [
   { title: '操作', key: 'action', width: 170 }
 ]
 
-const viewMode = ref<'pending' | 'all'>('pending')
+const viewMode = ref<'pending' | 'all' | 'config'>('pending')
 const tickets = ref<TicketView[]>([])
 const myRoles = ref<string[]>([])
 const total = ref(0)
@@ -183,7 +281,108 @@ async function load() {
 
 function onViewChange() {
   query.pageNum = 1
-  load()
+  if (viewMode.value === 'config') {
+    loadFlowConfigs()
+  } else {
+    load()
+  }
+}
+
+// ===== 流程配置 =====
+const flowConfigs = ref<FlowConfigView[]>([])
+const configLoading = ref(false)
+const configSubmitting = ref(false)
+const configEditOpen = ref(false)
+const editingConfigId = ref<string | null>(null)
+const configForm = reactive<{
+  bizType: string
+  bizName: string
+  ticketPrefix: string
+  enabled: boolean
+  remark: string
+  tiers: { maxAmount: number; chain: string[] }[]
+}>({
+  bizType: '', bizName: '', ticketPrefix: 'APPR', enabled: true, remark: '',
+  tiers: [{ maxAmount: 10000, chain: ['manager'] }]
+})
+
+async function loadFlowConfigs() {
+  configLoading.value = true
+  try {
+    flowConfigs.value = await listFlowConfigs()
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || '加载配置失败')
+  } finally {
+    configLoading.value = false
+  }
+}
+
+function openConfigCreate() {
+  editingConfigId.value = null
+  Object.assign(configForm, {
+    bizType: '', bizName: '', ticketPrefix: 'APPR', enabled: true, remark: '',
+    tiers: [{ maxAmount: 10000, chain: ['manager'] }]
+  })
+  configEditOpen.value = true
+}
+
+function openConfigEdit(record: FlowConfigView) {
+  editingConfigId.value = record.configId
+  Object.assign(configForm, {
+    bizType: record.bizType,
+    bizName: record.bizName,
+    ticketPrefix: record.ticketPrefix,
+    enabled: record.enabled,
+    remark: record.remark,
+    tiers: record.tiers.map(t => ({ maxAmount: t.maxAmount, chain: [...t.chain] }))
+  })
+  configEditOpen.value = true
+}
+
+function addTier() {
+  configForm.tiers.push({ maxAmount: 999999999, chain: ['manager'] })
+}
+
+async function submitConfig() {
+  if (!configForm.bizType.trim() || !configForm.bizName.trim()) {
+    message.warning('业务类型与名称必填')
+    return
+  }
+  configSubmitting.value = true
+  try {
+    await saveFlowConfig({
+      bizType: configForm.bizType.trim().toUpperCase(),
+      bizName: configForm.bizName.trim(),
+      ticketPrefix: configForm.ticketPrefix.trim() || 'APPR',
+      enabled: configForm.enabled,
+      remark: configForm.remark || undefined,
+      tiers: configForm.tiers
+    })
+    message.success('配置已保存，即时生效（新提交的审批单走新链）')
+    configEditOpen.value = false
+    await loadFlowConfigs()
+  } catch (e: any) {
+    message.error(e?.response?.data?.message || e?.message || '保存失败')
+  } finally {
+    configSubmitting.value = false
+  }
+}
+
+async function toggleConfig(record: FlowConfigView, enabled: boolean) {
+  try {
+    await saveFlowConfig({
+      bizType: record.bizType,
+      bizName: record.bizName,
+      ticketPrefix: record.ticketPrefix,
+      enabled,
+      remark: record.remark || undefined,
+      tiers: record.tiers
+    })
+    record.enabled = enabled
+    message.success(enabled ? '已启用（回落 yml 默认配置→DB 配置）' : '已停用（回落 yml 默认配置）')
+  } catch (e: any) {
+    message.error(e?.message || '操作失败')
+  }
 }
 
 function onSearch() {
@@ -286,4 +485,17 @@ onMounted(load)
 .node-role { margin: 0; font-weight: 500; }
 .node-info { margin: 4px 0 0; color: #666; font-size: 12px; }
 .node-info.pending { color: #1890ff; }
+  .config-card { margin-top: 0; }
+.config-header { display: flex; align-items: baseline; gap: 12px; margin-bottom: 16px; flex-wrap: wrap; }
+.config-title { margin: 0; font-size: 15px; font-weight: 600; }
+.config-tip { margin: 0; color: #999; font-size: 12px; flex: 1; }
+.tier-row { display: flex; align-items: center; gap: 6px; margin-bottom: 4px; flex-wrap: wrap; }
+.tier-label { font-family: monospace; color: #666; font-size: 12px; min-width: 80px; }
+.tier-role { position: relative; }
+.tier-arrow { position: absolute; right: -12px; top: 1px; color: #999; }
+.tier-edit-row { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.tier-seq { width: 20px; color: #999; }
+.tier-sep { color: #999; }
+.tier-tip { color: #999; font-size: 12px; margin: 8px 0 0; }
+.config-form-row { display: flex; gap: 12px; flex-wrap: wrap; }
 </style>

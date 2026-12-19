@@ -59,3 +59,36 @@ export function listApproval(params?: {
 }): Promise<{ rows: TicketView[]; total: number }> {
   return request.get('/approval', { params }) as Promise<{ rows: TicketView[]; total: number }>
 }
+
+// ===== 流程配置（页面配置化） =====
+
+export interface FlowTier {
+  maxAmount: number
+  chain: string[]
+}
+
+export interface FlowConfigView {
+  configId: string
+  bizType: string
+  bizName: string
+  ticketPrefix: string
+  enabled: boolean
+  remark: string
+  updatedBy: string
+  tiers: FlowTier[]
+}
+
+export function listFlowConfigs(): Promise<FlowConfigView[]> {
+  return request.get('/approval/flow-configs') as Promise<FlowConfigView[]>
+}
+
+export function saveFlowConfig(data: {
+  bizType: string
+  bizName: string
+  ticketPrefix: string
+  enabled: boolean
+  remark?: string
+  tiers: FlowTier[]
+}): Promise<FlowConfigView> {
+  return request.post('/approval/flow-configs', data) as Promise<FlowConfigView>
+}
