@@ -75,7 +75,8 @@ export const menuConfig: MenuItem[] = [
     children: [
       { key: 'req', label: '备货需求', path: '/req', desc: '补货计划 · 审批 · 生成请购单' },
       { key: 'pr', label: '请购单(跟单)', path: '/pr', desc: '跟单核价 · 下推拆 PO' },
-      { key: 'po', label: '采购单管理', path: '/po', desc: '审批/下推(交期)/盖章/质检收货/结算' }
+      { key: 'po', label: '采购单管理', path: '/po', desc: '审批/下推(交期)/盖章/质检收货/结算' },
+      { key: 'replenish', label: '智能备货(计划域)', path: '/replenish', desc: 'z 值补货 · OTB 预算卡控 · 审批' }
     ]
   },
   {
@@ -94,7 +95,7 @@ export const menuConfig: MenuItem[] = [
     label: '交易',
     icon: ShoppingCartOutlined,
     children: [
-      { key: 'order', label: '订单管理', path: '/trade/order', planned: true },
+      { key: 'orders', label: '订单管理', path: '/orders', desc: 'scOrderNo 统一主表 · 清洗 · 状态机' },
       { key: 'listing', label: '刊登管理', path: '/trade/listing', planned: true },
       { key: 'aftersale', label: '售后管理', path: '/trade/aftersale', planned: true }
     ]
@@ -104,9 +105,8 @@ export const menuConfig: MenuItem[] = [
     label: '履约',
     icon: CarOutlined,
     children: [
-      { key: 'shipment', label: '发货管理', path: '/fulfillment/shipment', planned: true },
-      { key: 'tracking', label: '物流跟踪', path: '/fulfillment/tracking', planned: true },
-      { key: 'warehouse', label: '海外仓', path: '/fulfillment/warehouse', planned: true }
+      { key: 'outbound', label: '出库单管理', path: '/outbound', desc: '占用库存 · 拣货 · 标发(trackingNo)' },
+      { key: 'shipments', label: '运单管理', path: '/shipments', desc: '面单 · 轨迹 · 运费三段' }
     ]
   },
   {
@@ -124,9 +124,7 @@ export const menuConfig: MenuItem[] = [
     label: '库存',
     icon: DatabaseOutlined,
     children: [
-      { key: 'ledger', label: '库存台账', path: '/inventory/ledger', planned: true },
-      { key: 'movement', label: '出入库', path: '/inventory/movement', planned: true },
-      { key: 'stocktake', label: '盘点', path: '/inventory/stocktake', planned: true }
+      { key: 'inventory', label: '库存台账', path: '/inventory', desc: '四口径 · 低水位 · 入库/占用/出库' }
     ]
   },
   {
@@ -134,9 +132,15 @@ export const menuConfig: MenuItem[] = [
     label: '财务',
     icon: WalletOutlined,
     children: [
-      { key: 'cost', label: '成本计量', path: '/finance/cost', planned: true },
-      { key: 'settlement', label: '结算管理', path: '/finance/settlement', planned: true },
-      { key: 'reconciliation', label: '对账', path: '/finance/reconciliation', planned: true }
+      { key: 'finance', label: '财务中心', path: '/finance', desc: '三单核对 · 差异归类 · 实际毛利 · 付款' }
+    ]
+  },
+  {
+    key: 'audit',
+    label: '审计',
+    icon: SafetyCertificateOutlined,
+    children: [
+      { key: 'audit', label: '审计中心', path: '/audit', desc: '跨域只读视图 · append-only 留痕 · 受控导出' }
     ]
   },
   {

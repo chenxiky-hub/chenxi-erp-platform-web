@@ -131,6 +131,48 @@ const routes: RouteRecordRaw[] = [
         component: () => import('@/views/AboutView.vue'),
         meta: { title: '关于晨溪 ERP' }
       },
+      {
+        path: 'inventory',
+        name: 'Inventory',
+        component: () => import('@/views/InventoryView.vue'),
+        meta: { title: '库存台账' }
+      },
+      {
+        path: 'replenish',
+        name: 'Replenish',
+        component: () => import('@/views/ReplenishView.vue'),
+        meta: { title: '备货需求' }
+      },
+      {
+        path: 'orders',
+        name: 'Orders',
+        component: () => import('@/views/OrdersView.vue'),
+        meta: { title: '订单管理' }
+      },
+      {
+        path: 'outbound',
+        name: 'Outbound',
+        component: () => import('@/views/OutboundView.vue'),
+        meta: { title: '出库单管理' }
+      },
+      {
+        path: 'shipments',
+        name: 'Shipments',
+        component: () => import('@/views/ShipmentsView.vue'),
+        meta: { title: '运单管理' }
+      },
+      {
+        path: 'finance',
+        name: 'Finance',
+        component: () => import('@/views/FinanceView.vue'),
+        meta: { title: '财务中心' }
+      },
+      {
+        path: 'audit',
+        name: 'Audit',
+        component: () => import('@/views/AuditView.vue'),
+        meta: { title: '审计中心' }
+      },
       ...plannedRoutes
     ]
   }
